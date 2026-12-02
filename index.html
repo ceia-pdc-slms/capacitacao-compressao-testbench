@@ -131,6 +131,9 @@ const LABS = [
   { id: "pruning", tipo: "keyword", titulo: "Pruning não estruturado", semana: 8, quem: "João", status: "ok",
     desc: "Qual peso sai, o que acontece ao desligar conexões, o SparseGPT passo a passo e o que falta para o pruning dar 2× de velocidade.",
     href: "apresentacoes/semana-08_2026-11-06/keyword_joao_pruning-1-nao-estruturado/html_com_lab/laboratorio/index.html" },
+  { id: "kernels-2", tipo: "keyword", titulo: "FlashAttention e GEMM de baixa precisão", semana: 10, quem: "João", status: "ok",
+    desc: "O caminho entre a memória global e o chip: a atenção em tiles do FlashAttention, os pesos de 4 bits no MARLIN e do W4A4 ao W4A8KV4 no QServe.",
+    href: "apresentacoes/semana-10_2026-11-27/keyword_joao_kernels-2-flashattention-e-gemm/html_com_lab/laboratorio.html" },
   { id: "testbench", tipo: "ferramenta", titulo: "Testbench", semana: null, quem: "time", status: "proto",
     desc: "A bancada de medição: pipelines configuráveis, execução com log ao vivo e comparação de resultados com a procedência lado a lado.",
     href: "testbench/index.html" },
@@ -139,6 +142,8 @@ const TIPOS = { todos: "Todos", oficina: "Oficinas", keyword: "Keywords", ferram
 const STATUS = { ok: ["Disponível", "ok"], proto: ["Protótipo", "acc"], breve: ["Em breve", ""] };
 
 const MATERIAIS = [
+  ["FlashAttention e GEMM de baixa precisão", "Keyword · semana 10 · João", "apresentacoes/semana-10_2026-11-27/keyword_joao_kernels-2-flashattention-e-gemm/flashattention-e-gemm.pdf"],
+  ["Kernels 2: apresentação interativa", "Keyword · semana 10 · João", "apresentacoes/semana-10_2026-11-27/keyword_joao_kernels-2-flashattention-e-gemm/html_com_lab/index.html"],
   ["Runtimes de inferência", "Principal · semana 9 · Wevton", "apresentacoes/semana-09_2026-11-13/principal_wevton_runtimes-de-inferencia/runtimes_semana9.pdf"],
   ["Pruning não estruturado", "Keyword · semana 8 · João", "apresentacoes/semana-08_2026-11-06/keyword_joao_pruning-1-nao-estruturado/pruning-nao-estruturado.pdf"],
   ["Pruning: apresentação interativa", "Keyword · semana 8 · João", "apresentacoes/semana-08_2026-11-06/keyword_joao_pruning-1-nao-estruturado/html_com_lab/index.html"],

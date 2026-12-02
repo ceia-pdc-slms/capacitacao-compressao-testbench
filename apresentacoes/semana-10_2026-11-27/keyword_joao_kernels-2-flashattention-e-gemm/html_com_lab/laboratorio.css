@@ -1,0 +1,115 @@
+:root{color-scheme:dark;font-family:Inter,Arial,sans-serif;font-size:clamp(17px,1.42vw,25px);background:#0c1014;color:#edf3f4;--ac:#64e0ce}
+*{box-sizing:border-box}
+body{margin:0}header,main{max-width:1920px;margin:auto;padding:0 clamp(18px,3.4vw,64px)}
+header{display:flex;justify-content:space-between;align-items:center;min-height:64px;border-bottom:1px solid #30373f}
+.mast{font-weight:bold;display:flex;align-items:center;gap:12px}.chip{color:var(--ac);font-size:32px}
+a{color:#c8d7d9;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(32px,4.4vw,62px);letter-spacing:-.045em;margin:.55em 0 .46em}
+nav{display:flex;gap:8px;border-bottom:1px solid #30373f;padding-bottom:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+nav button{background:#171d23;border:1px solid #39424a;padding:10px clamp(10px,2vw,32px);border-radius:24px;font-weight:600}
+nav button[aria-selected=true]{color:#101619;background:var(--ac);border-color:var(--ac)}
+#painel{display:grid;grid-template-columns:minmax(235px, .78fr) minmax(0,2fr);gap:clamp(16px,2vw,38px);margin:24px 0 30px}
+h2{font-size:clamp(27px,2.6vw,44px);letter-spacing:-.035em;line-height:1.1;margin:8px 0 24px}
+#trilha{display:grid;gap:6px}
+#trilha button{border:1px solid transparent;border-radius:9px;padding:12px 8px;text-align:left;background:none;display:flex;align-items:center;gap:12px;color:#aab6be;font-weight:600}
+#trilha button[aria-current=step]{border-color:#435159;background:#1a2229;color:white}
+.num{display:grid;place-items:center;border-radius:50%;border:1px solid #475057;width:1.8em;height:1.8em;flex:none;font:clamp(17px,1.3vw,24px) monospace}
+[aria-current=step] .num{background:var(--ac);color:#0c161b;border:0}
+.quadro{border:1px solid #3b474e;border-radius:16px;background-color:#141b21;background-image:radial-gradient(#303940 1px,transparent 1px);background-size:17px 17px;overflow:hidden}
+.regua{display:flex;justify-content:space-between;align-items:center;background:#1b242b;border-bottom:1px solid #364148;padding:13px 20px;color:#becbd2;font:600 clamp(16px,1.35vw,24px) monospace;letter-spacing:.025em;text-transform:uppercase}
+#diagrama{padding:20px;display:grid;gap:10px}
+.linha{display:grid;grid-template-columns:minmax(105px,.67fr) minmax(0,2fr);align-items:center;min-height:clamp(52px,7.3vh,78px);border:1px solid #3b464f;border-radius:8px;background:#181f25;padding:8px 14px;gap:8px}
+.linha b{font-size:clamp(19px,1.6vw,29px);color:#bcc6ce}.linha.nova{border-color:var(--ac);animation:entrada .32s ease-out}
+.sinal{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--ac);font-size:clamp(21px,1.95vw,36px);font-variant-numeric:tabular-nums}
+.bloco{border:1px solid #637380;padding:5px 9px;border-radius:5px;color:#e6eff3;background:#26323c}.violeta{background:#312c46;border-color:#77659e;color:#e1d6ff}.laranja{background:#382c22;border-color:#91673e;color:#ffd3a8}
+.espera{background:transparent;border:1px dashed #39434b}.espera .sinal{color:#71828e;font-size:16px}
+.comando{display:flex;gap:18px;align-items:center;justify-content:space-between;margin-top:14px}
+p{color:#ced9dd;font-size:clamp(19px,1.55vw,28px);line-height:1.4;margin:0}
+#avancar{background:var(--ac);border:0;color:#101917;font-weight:700;padding:13px 16px;border-radius:8px;white-space:nowrap}
+:focus-visible{outline:3px solid white;outline-offset:3px}
+@keyframes entrada{from{transform:translateY(4px);opacity:.55}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:760px){#painel{grid-template-columns:1fr}.comando{align-items:flex-start}#trilha{display:flex;flex-wrap:wrap}#trilha button{padding:4px}#trilha .nome{display:none}#trilha [aria-current=step] .nome{display:inline}h2{margin:0 0 10px}}
+@media(max-width:500px){header{font-size:17px}nav{gap:4px;flex-wrap:wrap}.linha{grid-template-columns:1fr}.sinal{justify-content:flex-start}#diagrama{padding:10px}.comando{flex-direction:column}nav button{font-size:17px}}
+#miniatura{margin:18px 0 0;padding:14px 16px;border-top:1px solid #39444b;background:linear-gradient(110deg,#192028,transparent)}
+figcaption{font-size:clamp(19px,1.5vw,26px);font-weight:600;color:#d6e1e5;margin-bottom:9px}
+.medida,.pista{display:grid;align-items:center;gap:7px;font-size:clamp(17px,1.35vw,24px);color:#c4ccd1;margin:5px 0}
+.medida{grid-template-columns: minmax(66px,.8fr) 1fr 2em}.medida i{height:.65em;border-radius:2px;background:#28333d;overflow:hidden}.medida em{display:block;height:100%;background:var(--ac)}.medida strong{text-align:right}
+.pista{grid-template-columns:4.3em repeat(3,1fr)}.pista i{height:1.35em;background:#222a32;text-align:center;font-style:normal;border-radius:3px}.pista i.ocupado{background:#ffb470;color:#201a12}.pista~small{display:block;text-align:right;color:#a7b3bb}
+@media(max-width:760px){#miniatura{margin-top:10px}}
+@media(min-width:761px) and (max-height:700px){header{min-height:44px}h1{margin:.35em 0;font-size:36px}#painel{margin-top:14px}h2{margin-bottom:12px}#trilha button{padding:6px}#miniatura{margin-top:10px}}
+
+/* Em projeção, título e abas compartilham a linha para liberar altura para os exemplos. */
+@media(min-width:950px){
+  main{display:grid;grid-template-columns:1fr auto;align-items:center}
+  h1{font-size:clamp(36px,3.7vw,68px)}
+  nav{border:0;padding:0}
+  #painel{grid-column:1/-1;align-self:start;border-top:1px solid #30373f;padding-top:18px;margin-top:0}
+}
+@media(min-width:761px) and (max-height:730px){
+  #diagrama{padding:12px;gap:7px}
+  .linha{padding:6px 10px}
+  #trilha{gap:3px}
+  #miniatura{padding:8px 12px}
+  .comando{gap:12px}
+}
+@media(max-width:949px){
+  .linha{grid-template-columns:1fr}
+  .sinal{justify-content:flex-start}
+}
+
+/* Cenas animadas: mesmas fontes, regiões e cores nas três abas. */
+#diagrama:has(.cena){display:block;padding:12px}
+.cena{display:block;width:100%;height:auto;max-height:50vh}
+.cena .regiao{fill:#ffffff04;stroke-width:1.5}
+.cena .regiao.hbm{stroke:#f0679a99}.cena .regiao.sram{stroke:#65dfcc99}
+.cena .tit-regiao{font:bold 17px Arial,sans-serif}.cena .tit-regiao.hbm{fill:#f0679a}.cena .tit-regiao.sram{fill:#65dfcc}
+.cena .letra{font:italic 24px KaTeX_Math,serif;fill:#eef0f2;text-anchor:middle}.cena .letra.peq{font-size:21px}
+.cena .sub{font:15px KaTeX_Main,serif;font-style:normal}
+.cena .rot{font:16px Arial,sans-serif;fill:#c4ccd1}.cena .rot.centro{text-anchor:middle}.cena .rot.fim{text-anchor:end}
+.cena .rot.forte{font-weight:bold;fill:#eef0f2}.cena .rot.destaque{fill:#ffb470;font-weight:bold}
+.cena .sub-regiao{font:15px Arial,sans-serif;fill:#9aa7b0}.cena .sub-regiao.fim{text-anchor:end}
+.cena .rot-est{font:16px Arial,sans-serif;fill:#c4ccd1}
+.cena .tile{stroke:#0c1014;stroke-width:1.5}
+.cena .tile.q{fill:#2fd1c1b3}.cena .tile.k{fill:#9d8cf5b3}.cena .tile.v{fill:#ffb470b3}
+.cena .tile.o{fill:none;stroke:#a8d65a;stroke-dasharray:5 4}.cena .tile.o.cheio{fill:#a8d65a;stroke:#0c1014;stroke-dasharray:none}
+.cena .corte{stroke:#fff;stroke-width:2;stroke-dasharray:90;opacity:0}
+.cena .marca{fill:none;stroke:#fff;stroke-width:2;opacity:0}
+.cena .vazio{fill:none;stroke:#a8d65a;stroke-width:1.5;stroke-dasharray:5 4}
+.cena .faixa{fill:#ffffff55;stroke:#fff;stroke-width:1.5;opacity:0}
+.cena .borda-s{fill:none;stroke:#8aa0b4;stroke-width:1.5}
+.cena .descartado{font:16px Arial,sans-serif;fill:#ff7a70;text-anchor:middle;opacity:0}
+.cena .fator{font:bold 16px Arial,sans-serif;fill:#ffb470;opacity:0}
+.cena .setas-acc path{fill:none;stroke:#a8d65a;stroke-width:2.5;stroke-dasharray:6 5}
+.cena .trilho,.cena .vaga{fill:#28333d}.cena .vaga{fill:#ffffff08;stroke:#3b464f;stroke-dasharray:4 4}
+.cena .barra-est{fill:#65dfcc}
+.cena .tile-w,.cena .nibble,.cena .cel-fp{stroke:#0c1014;stroke-width:1}
+.cena .nibble.ativo{stroke:#fff;stroke-width:2.5}
+.cena .bloco-x{fill:#2fd1c1b3;stroke:#0c1014}
+.cena .vazio-y{fill:none;stroke:#a8d65a;stroke-width:1.5;stroke-dasharray:5 4}.cena .vazio-y.cheio-y,.cena .cheio-y{fill:#a8d65a;stroke:none}
+.cena .tc{fill:#ff9a3c14;stroke:#ff9a3c;stroke-width:2}.cena .tc.ativo{fill:#ff9a3c55}
+.cena .cuda{fill:#ff5a4f10;stroke:#ff5a4f99;stroke-width:2}.cena .cuda.ativo{fill:#ff5a4f66;stroke:#ff5a4f}
+.cena .cuda.bom{stroke:#a8d65a99;fill:#a8d65a10}.cena .cuda.bom.ativo{fill:#a8d65a55;stroke:#a8d65a}
+.cena .etapa-pipe{font:bold 16px Arial,sans-serif;fill:#ffb470;text-anchor:middle;opacity:0}
+.cena .fantasma{fill:none;stroke:#8a98a1;stroke-width:1.5;stroke-dasharray:5 4;opacity:0}
+.cena .bloco-w{fill:#9d8cf5;stroke:#0c1014}.cena .bloco-w.pulso{stroke:#fff;stroke-width:2.5}
+.cena .bloco-a{fill:#ffb470;stroke:#0c1014}
+.cena .kv16{fill:none;stroke:#8a98a1;stroke-dasharray:4 4}.cena .kv4{fill:#2fd1c1}
+.cena .leitura{fill:#ffffff22;stroke:#fff;stroke-width:1.5;opacity:0}
+.cena .parcial{fill:#eef0f2;opacity:0}
+.cena .tempo-ruim{fill:#ff5a4f}.cena .tempo-bom{fill:#a8d65a}
+.contas{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;height:100%;align-content:center;font-size:17px}
+.contas div{padding:6px 10px;border:1px solid #33404a;border-radius:8px;color:#8d9aa3;transition:all .2s}
+.contas div.ativa{color:#0c1014;background:var(--ac);border-color:var(--ac)}
+.chave-fa{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:clamp(15px,1.15vw,20px);color:#c4ccd1}
+.chave-fa i{width:1em;height:1em;border-radius:3px;flex:none}
+
+/* Seis etapas: trilha mais compacta; em janelas baixas, a legenda de cores sai para caber sem rolagem. */
+#trilha{gap:3px}
+#trilha button{padding:7px 8px}
+#miniatura{margin-top:12px;padding:10px 14px}
+#miniatura .chave-fa{margin:4px 0}
+@media(max-height:820px){#miniatura{display:none}}
+#painel h2{font-size:clamp(24px,2.3vw,38px);margin-bottom:16px}
+#painel{margin-bottom:12px}

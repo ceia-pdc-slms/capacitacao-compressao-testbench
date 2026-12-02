@@ -5,7 +5,7 @@
 | **Tema** | Como medir sem se enganar: TTFT, TPOT, p50/p95, tok/s por watt, variância | Kernels/HPC 2/2 — FlashAttention e GEMM de baixa precisão |
 | **Quem** | Pedro | João Vitor |
 | **Pasta** | `principal_pedro_como-medir-sem-se-enganar/` | `keyword_joao_kernels-2-flashattention-e-gemm/` |
-| **Material** | — | — |
+| **Material** | — | [Slides (PDF)](keyword_joao_kernels-2-flashattention-e-gemm/flashattention-e-gemm.pdf) · [Apresentação interativa + laboratório](keyword_joao_kernels-2-flashattention-e-gemm/html_com_lab/index.html) |
 
 ## Perguntas a fechar
 
