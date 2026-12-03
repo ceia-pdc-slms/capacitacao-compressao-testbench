@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pruning estruturado e 2:4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: resumo técnico para a reunião geral, denso e calmo
+   IDEA a matriz de pesos de uma camada, podada de três jeitos, como nas figuras dos artigos
+   PICTURE matriz 8×16 viva: não estruturado, 2:4 e estruturado, com o que cada um guarda e acelera
+   COLOUR tokens do site do time: fundo #F6F6F3, tinta #14161A, laranja pruning #D2602A, verde destilação #138A72, azul #2B50D6
+   TYPE IBM Plex Sans Condensed (títulos) + IBM Plex Sans + IBM Plex Mono (números)
+   LAYOUT laptop: título e resposta no alto, matriz larga à esquerda e leitura à direita; celular: empilha título, matriz, leitura */
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F6F3,#0D0F12);--sf:light-dark(#FFFFFF,#15181D);--sk:light-dark(#EEEEE9,#101317);
+--ln:light-dark(#E2E2DB,#252A31);--ln2:light-dark(#CACAC1,#363C45);
+--ink:light-dark(#14161A,#E6E8EB);--mu:light-dark(#5A5F67,#9AA1AA);--fa:light-dark(#8B9098,#69707A);
+--c1:light-dark(#2B50D6,#5F7BF0);--c2:light-dark(#D2602A,#D9723F);--c3:light-dark(#138A72,#22A688);
+--c2s:light-dark(#FAEADF,#33211A);--c3s:light-dark(#DFF2EC,#12302A);
+--bad:light-dark(#BE3A2C,#F07A6E);--bads:light-dark(#F9E3E0,#3A1B18);--warn:light-dark(#A86A12,#E3AA4F);--warns:light-dark(#F8EDD9,#352812);
+--sans:"IBM Plex Sans",system-ui,sans-serif;--disp:"IBM Plex Sans Condensed","IBM Plex Sans","Arial Narrow",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:var(--disp);letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3.2vw,36px);font-weight:600;margin-bottom:10px}
+h3{font-size:20px;font-weight:600}
+p{margin:0 0 10px;max-width:68ch}
+.mu{color:var(--mu)}.sm{font-size:14px}
+.num,td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+nav.scroll{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--ln);display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav.scroll a{flex:none;color:var(--mu);text-decoration:none;font-size:14px;padding:8px 10px;border-radius:6px}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--ink);background:var(--sk)}
+header.top{padding-top:clamp(24px,3vw,40px);padding-bottom:20px}
+.by{font-size:14px;color:var(--mu);margin-bottom:14px}
+.ans{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:1000px}
+.ans div{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;font-size:15px}
+.ans b{display:block;font-family:var(--disp);font-size:18px}
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.panel{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:18px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button{font:500 15px var(--sans);color:var(--ink);background:var(--sk);border:1px solid var(--ln2);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px var(--mono);fill:var(--mu)}
+.read dl{margin:0;display:grid;gap:12px}
+.read dt{font-size:13px;color:var(--mu)}
+.read dd{margin:0;font-size:16px}
+.big{font:600 clamp(28px,3.4vw,40px)/1 var(--disp)}
+.meter{height:10px;background:var(--sk);border-radius:5px;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--c2);transition:width .4s}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.row8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0}
+.row8 input{width:100%;font:16px var(--mono);padding:8px 2px;text-align:center;border:1px solid var(--ln2);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.row8 input::-webkit-inner-spin-button,.row8 input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.row8 input{-moz-appearance:textfield;appearance:textfield}
+.row8 .c{font:15px var(--mono);text-align:center;padding:9px 0;border-radius:6px;border:1px solid var(--ln)}
+.row8 .k{background:var(--c2s);border-color:var(--c2);font-weight:500}
+.row8 .z{color:var(--fa)}
+.row8 .g{grid-column:span 2}
+.gl{font-size:13px;color:var(--mu);margin-top:12px}
+.scroll2{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mu)}
+td.n,th.n{text-align:right}
+tr.hl td{background:var(--c2s)}
+tr.sel td{background:var(--c2s);font-weight:600}
+.bars{display:grid;gap:8px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px}
+.trk{position:relative;height:22px}
+.trk i{position:absolute;left:0;top:2px;bottom:2px;border-radius:3px;background:var(--c2)}
+.trk i.s{background:var(--c3)}.trk i.w{background:var(--bad)}
+.trk .one{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ink)}
+.bar .v{font-family:var(--mono);text-align:right}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mu);margin-top:10px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.stack3{display:grid;gap:3px;margin-top:10px}
+.layer{height:6px;border-radius:2px;display:flex;gap:2px;transition:width .4s}
+.layer b{background:var(--c1);border-radius:2px}
+.layer s{background:var(--c3);border-radius:2px;flex:1}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpi div{background:var(--sk);border-radius:8px;padding:10px 12px}
+.kpi span{display:block;font-size:13px;color:var(--mu)}
+.kpi b{font:600 24px var(--disp)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:s}
+.steps li{list-style:none;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:14px;font-size:15px}
+.steps li b{display:block;font-family:var(--disp);font-size:18px;margin-bottom:4px}
+.steps li b::before{counter-increment:s;content:counter(s) " · ";color:var(--c3)}
+.steps{padding:0;margin:0}
+.mach{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mach article{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.mach ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px;font-size:15px}
+.mach li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}
+.mach li span:first-child{color:var(--mu);font-size:14px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px}
+.ok{background:var(--c3s);color:var(--c3)}.no{background:var(--bads);color:var(--bad)}.mid{background:var(--warns);color:var(--warn)}
+.alt{background:var(--sf);border-block:1px solid var(--ln)}
+ol.src{font-size:14px;color:var(--mu);padding-left:20px}
+ol.src li{margin-bottom:6px}
+a{color:var(--c1)}
+footer{font-size:13px;color:var(--mu)}
+@media(max-width:900px){.hero,.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mach{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ans{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.bar{grid-template-columns:minmax(0,1fr) 4em}.bar .lb{grid-column:1/-1}.fig{min-height:190px}.row8{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="scroll" aria-label="Seções">
+<a href="#matriz">Três jeitos de podar</a><a href="#grupo">Dentro do grupo de 4</a><a href="#velocidade">Velocidade medida</a><a href="#quantizar">2:4 ou quantizar?</a><a href="#estruturado">Largura × profundidade</a><a href="#receita">Receita Minitron</a><a href="#maquinas">Nossas máquinas</a><a href="#fontes">Fontes</a>
+</nav>
+
+<header class="band top"><div class="in">
+<p class="by">Keyword da semana 11 · Pruning 2/2 · Wevton Santana</p>
+<h1>Zerar pesos no padrão 2:4 só acelera no Spark. Cortar estruturas inteiras acelera nas três máquinas.</h1>
+<div class="ans">
+<div><b>DGX Spark</b>Ganho real com 2:4 só no prefill, com retreino e fora do nosso stack atual.</div>
+<div><b>Jetson Orin</b>Tem o hardware, mas na prática é no máximo economia de memória.</div>
+<div><b>Raspberry Pi</b>Nem economia de disco: o llama.cpp guarda os zeros.</div>
+</div>
+</div></header>
+
+<section class="band" id="matriz" style="padding-top:8px"><div class="in">
+<div class="hero">
+<div class="panel">
+<div class="tabs" role="group" aria-label="Tipo de pruning">
+<button type="button" data-m="un" aria-pressed="false">Não estruturado</button>
+<button type="button" data-m="24" aria-pressed="true">2:4 (semiestruturado)</button>
+<button type="button" data-m="st" aria-pressed="false">Estruturado</button>
+<button type="button" id="mrand" style="margin-left:auto">Sortear pesos</button>
+</div>
+<div class="fig" id="mfig"><svg id="msvg" role="img" aria-label="Matriz de pesos 8 por 16 depois do pruning"></svg></div>
+<p class="sm mu" style="margin-top:8px">Matriz 8×16 de uma camada. Cor mais forte = peso maior em módulo. Nos três casos, metade dos pesos sai.</p>
+</div>
+<div class="panel read" aria-live="polite">
+<h3 id="rt"></h3>
+<dl style="margin-top:12px">
+<div><dt>Magnitude mantida</dt><dd><span class="big num" id="rk"></span><div class="meter"><i id="rkm"></i></div></dd></div>
+<div><dt>O que vai para a memória</dt><dd id="rm"></dd></div>
+<div><dt>Quem acelera</dt><dd id="rv"></dd></div>
+<div><dt>Custo</dt><dd id="rc"></dd></div>
+</dl>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="grupo"><div class="in two">
+<div>
+<h2>Dentro de um grupo de 4, ficam os 2 maiores</h2>
+<p>Edite os pesos ou sorteie outros. O formato comprimido guarda só os valores que ficaram e, para cada um, um índice de 2 bits com a posição dele no grupo.</p>
+<div class="gl">Pesos originais</div>
+<div class="row8" id="win"></div>
+<div class="gl">Depois do pruning</div>
+<div class="row8" id="wpr"></div>
+<div class="gl">Guardado: valores e índices (posição 0 a 3)</div>
+<div class="row8" id="wcv"></div>
+<p class="sm" style="margin-top:12px"><span id="wkept"></span> <button type="button" id="wrand" style="margin-left:8px">Sortear pesos</button></p>
+</div>
+<div>
+<h2>A economia não é 50%</h2>
+<p>Os índices também ocupam espaço. Quanto menor o peso, mais pesam os 2 bits de índice.</p>
+<div class="tabs" role="group" aria-label="Formato do peso" id="fmt"></div>
+<div class="scroll2"><table>
+<thead><tr><th>Peso</th><th class="n">Denso</th><th class="n">2:4</th><th class="n">Economia</th><th class="n">Equivale a</th></tr></thead>
+<tbody id="ftb"></tbody></table></div>
+<p class="sm mu" style="margin-top:8px">Bits para guardar 4 pesos. "Equivale a" = bits por peso de um modelo denso que ocupa o mesmo espaço. Em formatos como CSR, que guardam a posição de cada valor não nulo, os metadados podem passar de 200% do tamanho dos valores.</p>
+<p id="fq" style="margin-top:10px"></p>
+</div>
+</div></section>
+
+<section class="band" id="velocidade"><div class="in two">
+<div>
+<h2>No decode, o 2:4 fica mais lento que o denso</h2>
+<p>O Sparse Tensor Core faz a multiplicação esparsa × densa em até 2× a velocidade. Esse pico só aparece quando muitos tokens são processados juntos (no artigo da NVIDIA, cerca de 10 mil: sequência 256 × lote 40).</p>
+<p>No prefill o prompt inteiro entra de uma vez, então há tokens suficientes. No decode sai um token por vez por pedido: a operação vira matriz × vetor, limitada pela banda de memória, e os kernels 2:4 atuais perdem para o denso.</p>
+<p class="sm mu">Um kernel novo que lê o formato comprimido no decode (SparseDecoding, 2026) chegou a 1,48×, mas ainda não está nos runtimes que usamos.</p>
+</div>
+<div class="panel">
+<h3>Velocidade em relação ao modelo denso</h3>
+<div class="bars" id="bars"></div>
+<div class="leg"><span><i style="background:var(--c2)"></i>2:4, ganho</span><span><i style="background:var(--bad)"></i>2:4, perda</span><span><i style="background:var(--c3)"></i>estruturado + destilação</span><span>tracejado = 1× (denso)</span></div>
+</div>
+</div></section>
+
+<section class="band alt" id="quantizar"><div class="in two">
+<div>
+<h2>Quantizar mais costuma ganhar do 2:4</h2>
+<p>Um modelo 2:4 em 2m bits ocupa o mesmo que um denso em m+1 bits: 2:4 em INT8 ≈ denso em INT5. Se dá para quantizar até lá sem perder qualidade, quantizar é mais simples e não exige retreino.</p>
+<p>O 2:4 volta a valer quando a quantização chega ao chão do hardware (FP8 na H100, NVFP4 no Blackwell): aí ele soma 1,3 a 1,7× nas camadas lineares.</p>
+<p class="sm mu">vLLM e LLM Compressor removeram o suporte a 2:4 em 2026, "porque poucos usuários dependiam dele".</p>
+</div>
+<div class="panel">
+<h3>Llama 3.1 8B no vLLM, H100</h3>
+<div class="scroll2"><table>
+<thead><tr><th>Configuração</th><th class="n">Pesos (GiB)</th><th class="n">Prefill tok/s</th><th class="n">Decode b=1</th><th class="n">GSM8K</th></tr></thead>
+<tbody>
+<tr><td>BF16 denso</td><td class="n">15,0</td><td class="n">41,4k</td><td class="n">136</td><td class="n">0,596</td></tr>
+<tr><td>BF16 2:4</td><td class="n">9,3</td><td class="n">40,7k</td><td class="n">115</td><td class="n">0,624</td></tr>
+<tr><td>FP8 denso</td><td class="n">8,5</td><td class="n">58,9k</td><td class="n">198</td><td class="n">0,568</td></tr>
+<tr class="hl"><td>FP8 2:4</td><td class="n">6,1</td><td class="n">74,6k</td><td class="n">234</td><td class="n">0,612</td></tr>
+</tbody></table></div>
+<p class="sm mu" style="margin-top:8px">Fonte: Qin, 2026, tabela 5. Os modelos 2:4 foram retreinados (Sparse-Llama: 13 bilhões de tokens). Pruning em uma passada, sem retreino, não serve: a perplexidade volta antes do raciocínio.</p>
+</div>
+</div></section>
+
+<section class="band" id="estruturado"><div class="in two">
+<div>
+<h2>Estruturado: tirar camadas acelera mais, tirar largura preserva mais</h2>
+<p>O pruning estruturado remove peças inteiras: cabeças de atenção, neurônios do MLP, canais do embedding (largura) ou blocos inteiros (profundidade). As matrizes ficam menores e densas, então qualquer runtime e qualquer hardware aceleram.</p>
+<p>A importância de cada peça é medida nas ativações, com 1024 amostras de calibração. Para camadas, o Minitron usa a perplexidade sem a camada ou a Block Importance, BI = 1 − cos(entrada, saída) do bloco.</p>
+<p class="sm mu">Exemplo do artigo Minitron Approach: Llama 3.1 8B → 4,5B, destilado com 94 bilhões de tokens (o original usou 15 trilhões).</p>
+</div>
+<div class="panel">
+<div class="tabs" role="group" aria-label="Variante" id="var">
+<button type="button" data-v="o" aria-pressed="false">Original 8B</button>
+<button type="button" data-v="w" aria-pressed="true">Largura 4,5B</button>
+<button type="button" data-v="d" aria-pressed="false">Profundidade 4,5B</button>
+</div>
+<p class="sm" id="vdesc"></p>
+<div class="stack3" id="vstack" aria-hidden="true"></div>
+<div class="leg"><span><i style="background:var(--c1)"></i>atenção (hidden)</span><span><i style="background:var(--c3)"></i>MLP</span><span>uma barra = um bloco</span></div>
+<div class="kpi" id="vkpi"></div>
+</div>
+</div></section>
+
+<section class="band alt" id="receita"><div class="in">
+<h2>A receita: medir, cortar, destilar</h2>
+<p>Destilar um modelo cortado custa até 40× menos tokens que treinar do zero (menos de 3% dos dados originais) e deu até 16% a mais de MMLU que um modelo do mesmo tamanho treinado do zero.</p>
+<ol class="steps" style="margin-top:14px">
+<li><b>Corrigir o professor</b>Ajustar o modelo grande no conjunto de destilação (~100 bilhões de tokens). A loss de validação caiu mais de 6%.</li>
+<li><b>Medir importância</b>Uma passada com 1024 amostras: ativações de cabeças, neurônios e canais; BI ou perplexidade para camadas.</li>
+<li><b>Cortar</b>Remover as peças menos importantes. Até ~15B parâmetros, preferir cortar largura.</li>
+<li><b>Destilar</b>Treinar o modelo cortado para imitar as saídas do professor (loss KLD), sem a loss do texto.</li>
+</ol>
+<div class="scroll2" style="margin-top:18px"><table>
+<thead><tr><th>Quem usa</th><th>Como</th></tr></thead>
+<tbody>
+<tr><td>Minitron (NVIDIA)</td><td>A receita acima, de Nemotron 15B para 8B e 4B, e de Llama 3.1 8B para 4,5B.</td></tr>
+<tr><td>Ministral 3 (Mistral)</td><td>Destilação em cascata a partir do Mistral Small 3.1: cortar, destilar, repetir. Camadas ordenadas pela razão entre as normas de entrada e saída, hidden reduzido com PCA, FFN cortada pela média de |ativação|.</td></tr>
+<tr><td>Nemotron 3 Nano 4B</td><td>As fontes divergem: o blog no Hugging Face diz que veio do Nemotron Nano 9B v2 via Nemotron Elastic; o model card diz "treinado do zero".</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="maquinas"><div class="in">
+<h2>Nas nossas três máquinas</h2>
+<div class="mach" id="mach"></div>
+<p class="sm mu" style="margin-top:12px">O ~1 PFLOP esparso no GB10 é de um usuário do fórum da NVIDIA, num microbenchmark de multiplicação de matrizes, não num LLM. Não temos medição própria de 2:4 em nenhuma das três máquinas; isso pode virar experimento.</p>
+</div></section>
+
+<section class="band alt" id="fontes"><div class="in">
+<h2>Fontes</h2>
+<ol class="src">
+<li>Mishra et al., <a href="https://arxiv.org/abs/2104.08378">Accelerating Sparse Deep Neural Networks</a>, NVIDIA, 2021.</li>
+<li>Qin, <a href="https://arxiv.org/abs/2610.28947">Is 2:4 Sparsity Still Worth It?</a>, 2026.</li>
+<li><a href="https://arxiv.org/abs/2610.12327">SparseDecoding</a>, 2026.</li>
+<li>Muralidharan et al., <a href="https://arxiv.org/abs/2407.14679">Compact Language Models via Pruning and Knowledge Distillation</a> (Minitron), 2024.</li>
+<li>Sreenivas et al., <a href="https://arxiv.org/abs/2408.11796">LLM Pruning and Distillation in Practice: The Minitron Approach</a>, 2024.</li>
+<li>Mistral AI, <a href="https://arxiv.org/abs/2601.08584">Ministral 3</a>, 2026, seção 3.1.</li>
+</ol>
+<footer style="margin-top:20px">Wevton Santana · Time de Compressão e Testbench · PDC · SLMs. Os 2,0×, 1,6× e 1,24× vêm da keyword de João (semana 8).</footer>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const f1=x=>x.toFixed(1).replace('.',',');
+const f2=x=>x.toFixed(2).replace('.',',');
+let seed=7;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+/* ---------- matriz 8×16 ---------- */
+const R=8,C=16;
+let W=[];
+function gen(){W=[];for(let r=0;r<R;r++){const sc=.45+rnd()*1.3;const row=[];for(let c=0;c<C;c++){const g=(rnd()+rnd()+rnd()-1.5)*2;row.push(g*sc)}W.push(row)}}
+let mode='24';
+function mask(){
+  const M=W.map(r=>r.map(()=>1));
+  if(mode==='un'){const a=[];W.forEach((r,i)=>r.forEach((v,j)=>a.push([Math.abs(v),i,j])));a.sort((x,y)=>x[0]-y[0]);a.slice(0,R*C/2).forEach(([,i,j])=>M[i][j]=0)}
+  else if(mode==='24'){W.forEach((r,i)=>{for(let g=0;g<C;g+=4){const idx=[0,1,2,3].map(k=>g+k).sort((a,b)=>Math.abs(r[a])-Math.abs(r[b]));M[i][idx[0]]=0;M[i][idx[1]]=0}})}
+  else{const nr=W.map((r,i)=>[Math.hypot(...r),i]).sort((a,b)=>a[0]-b[0]);nr.slice(0,R/2).forEach(([,i])=>M[i].fill(0))}
+  return M;
+}
+const INFO={
+  un:{t:'Não estruturado',m:'Os 64 valores que ficaram, mais a posição de cada um (CSR/COO). Em FP16 os metadados podem passar de 200%: fica maior que a matriz densa.',v:'Quase nada. Os zeros ficam espalhados, a GPU lê linhas de cache inteiras e o kernel denso continua sendo o mais rápido (semana 8).',c:'É o que menos perde qualidade de cara.'},
+  '24':{t:'2:4, semiestruturado',m:'64 valores e 64 índices de 2 bits. Em FP16: 36 bits por grupo de 4, contra 64 do denso (−44%).',v:'Só GPU NVIDIA com Sparse Tensor Core (Ampere em diante), via cuSPARSELt/TensorRT. Até 2× no cálculo; medido 1,3–1,5× no prefill e 0,85× no decode.',c:'Precisa retreinar com o mesmo cronograma do treino original para recuperar qualidade.'},
+  st:{t:'Estruturado',m:'Uma matriz 4×16 densa. Sem índices, sem formato especial: metade do tamanho de verdade.',v:'Qualquer hardware e qualquer runtime, porque a matriz é só menor. Inclui Raspberry e llama.cpp.',c:'Perde mais de cara (veja a magnitude mantida). Recupera com destilação: ~94 bilhões de tokens no caso Llama 3.1 8B → 4,5B.'}
+};
+const svg=$('msvg');
+function drawM(){
+  const M=mask(),w=svg.clientWidth,h=svg.clientHeight;if(!w||!h)return;
+  const pad=4,gap=mode==='24'?6:0,cw=Math.min((w-pad*2-gap*3)/C,(h-pad*2)/R),ch=cw;
+  const tw=cw*C+gap*3,th=ch*R,x0=(w-tw)/2,y0=(h-th)/2;
+  const mx=Math.max(...W.flat().map(Math.abs));
+  let s='<defs><pattern id="hz" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--ln2)" stroke-width="2"/></pattern></defs>';
+  for(let i=0;i<R;i++){const rowGone=mode==='st'&&M[i].every(v=>!v);
+    if(rowGone)s+=`<rect x="${x0}" y="${y0+i*ch+1}" width="${tw}" height="${ch-2}" fill="url(#hz)" rx="3"/>`;
+    for(let j=0;j<C;j++){const x=x0+j*cw+Math.floor(j/4)*gap,y=y0+i*ch;
+      if(rowGone)continue;
+      if(M[i][j]){const a=Math.round(18+82*Math.abs(W[i][j])/mx);s+=`<rect x="${x+1}" y="${y+1}" width="${cw-2}" height="${ch-2}" rx="2" fill="color-mix(in srgb,var(--c2) ${a}%,var(--sf))"/>`}
+      else s+=`<rect x="${x+1.5}" y="${y+1.5}" width="${cw-3}" height="${ch-3}" rx="2" fill="none" stroke="var(--ln2)"/>`}}
+  svg.innerHTML=s;
+  const tot=W.flat().reduce((a,v)=>a+Math.abs(v),0),kept=W.reduce((a,r,i)=>a+r.reduce((b,v,j)=>b+(M[i][j]?Math.abs(v):0),0),0);
+  const I=INFO[mode];$('rt').textContent=I.t;$('rk').textContent=Math.round(100*kept/tot)+'%';$('rkm').style.width=(100*kept/tot)+'%';
+  $('rm').textContent=I.m;$('rv').textContent=I.v;$('rc').textContent=I.c;
+}
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawM()}));
+$('mrand').addEventListener('click',()=>{gen();drawM()});
+const roM=new ResizeObserver(drawM);roM.observe(svg);
+gen();
+
+/* ---------- grupo de 4 ---------- */
+let ws=[1.3,1.9,0.2,1.2,4.2,3.5,7.2,0.6];
+$('win').innerHTML=ws.map((v,i)=>`<input id="w${i}" type="number" step="0.1" aria-label="Peso ${i+1}" value="${v}">`).join('');
+function prune(){
+  ws=ws.map((v,i)=>{const n=parseFloat($('w'+i).value);return isNaN(n)?0:n});
+  const keep=[];for(let g=0;g<8;g+=4){[0,1,2,3].sort((a,b)=>Math.abs(ws[g+b])-Math.abs(ws[g+a])).slice(0,2).sort((a,b)=>a-b).forEach(k=>keep.push([g+k,k]))}
+  const ks=new Set(keep.map(k=>k[0]));
+  $('wpr').innerHTML=ws.map((v,i)=>ks.has(i)?`<div class="c k">${f1(v)}</div>`:`<div class="c z">0</div>`).join('');
+  $('wcv').innerHTML=keep.map(([i,k])=>`<div class="c g k">${f1(ws[i])} <span class="mu">· ${k}</span></div>`).join('');
+  const t=ws.reduce((a,v)=>a+Math.abs(v),0),kp=keep.reduce((a,[i])=>a+Math.abs(ws[i]),0);
+  $('wkept').textContent=`Magnitude mantida: ${f1(kp)} de ${f1(t)} (${t?Math.round(100*kp/t):0}%).`;
+}
+$('win').addEventListener('input',prune);
+$('wrand').addEventListener('click',()=>{for(let i=0;i<8;i++)$('w'+i).value=f1((rnd()*16-8)).replace(',','.');prune()});
+prune();
+
+/* ---------- formatos ---------- */
+const FMT=[['FP16',16],['INT8',8],['INT4',4]];
+let fsel=0;
+function fmt(){
+  $('fmt').innerHTML=FMT.map(([n],i)=>`<button type="button" data-f="${i}" aria-pressed="${i===fsel}">${n}</button>`).join('');
+  $('ftb').innerHTML=FMT.map(([n,b],i)=>{const d=4*b,s=2*b+2*2,e=Math.round(100*(1-s/d));return `<tr class="${i===fsel?'sel':''}"><td>${n}</td><td class="n">${d}</td><td class="n">2×${b}+2×2 = ${s}</td><td class="n">${e}%</td><td class="n">${s/4} bits</td></tr>`}).join('');
+  const [n,b]=FMT[fsel],s=2*b+4;
+  $('fq').textContent=`${n} em 2:4 ocupa o mesmo que um modelo denso de ${s/4} bits por peso. Se o modelo aguenta ${s/4} bits densos sem perder qualidade, quantizar dá a mesma economia sem retreino.`;
+}
+$('fmt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;fsel=+b.dataset.f;fmt()});
+fmt();
+
+/* ---------- barras de velocidade ---------- */
+const BARS=[['2:4 BF16, decode lote 1 (H100)',0.85,'w'],['2:4, decode, kernels atuais (A100)',0.87,'w'],['2:4, LLaMA-7B fim a fim',1.24,''],['2:4 + FP8, decode lote 1 (H100)',1.18,''],['2:4 + FP8, prefill (H100)',1.27,''],['2:4, prefill (A100)',1.46,''],['2:4, pico teórico do hardware',2,''],['Estruturado, largura (8B → 4,5B)',1.8,'s'],['Estruturado, profundidade (8B → 4,5B)',2.7,'s']];
+const MX=3;
+$('bars').innerHTML=BARS.map(([l,v,c])=>`<div class="bar"><span class="lb">${l}</span><div class="trk"><i class="${c}" style="width:${100*v/MX}%"></i><span class="one" style="left:${100/MX}%"></span></div><span class="v">${f2(v)}×</span></div>`).join('');
+
+/* ---------- largura × profundidade ---------- */
+const VAR={
+  o:{d:'Llama 3.1 8B: 32 blocos, hidden 4096, MLP 14336.',n:32,h:4096,m:14336,k:[['Parâmetros','8B'],['Vazão','1×']]},
+  w:{d:'Mesmos 32 blocos, mais estreitos: hidden 4096 → 3072, MLP 14336 → 9216.',n:32,h:3072,m:9216,k:[['MMLU','60,5'],['HellaSwag','76,1'],['GSM8K','41,2'],['Vazão','1,8×']]},
+  d:{d:'Metade dos blocos (32 → 16), cada um com a largura original.',n:16,h:4096,m:14336,k:[['MMLU','58,7'],['HellaSwag','73,2'],['GSM8K','16,8'],['Vazão','2,7×']]}
+};
+let vsel='w';
+function vr(){
+  const V=VAR[vsel];document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===vsel));
+  $('vdesc').textContent=V.d;
+  const tot=4096+14336;
+  $('vstack').innerHTML=Array.from({length:V.n},()=>`<div class="layer" style="width:${100*(V.h+V.m)/tot}%"><b style="width:${100*V.h/(V.h+V.m)}%"></b><s></s></div>`).join('');
+  $('vkpi').innerHTML=V.k.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+}
+$('var').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;vsel=b.dataset.v;vr()});
+vr();
+
+/* ---------- máquinas ---------- */
+const T={ok:'ok',no:'no',mid:'mid'};
+const MACH=[
+  ['DGX Spark','GB10, Blackwell',[['Sparse Tensor Core','em FP4 o padrão é 4:8 em pares','ok'],['Prefill','ganho real possível','ok'],['Decode, 1 pedido','só com kernel que lê o formato comprimido','mid'],['Memória','−28% a −38%, só com formato comprimido','mid'],['Software','vLLM removeu o 2:4; restam TensorRT-LLM e cuSPARSELt','mid'],['Estruturado','acelera','ok']]],
+  ['Jetson Orin','Ampere',[['Sparse Tensor Core','FP16 e INT8; os 275 TOPS já contam esparsidade','ok'],['Prefill','ganho possível, não confirmado','mid'],['Decode, 1 pedido','kernels atuais: ~0,85× do denso','no'],['Memória','−38% a −44%, só com formato comprimido','mid'],['Software','TensorRT; relatos no fórum sem ganho de latência','no'],['Estruturado','acelera','ok']]],
+  ['Raspberry Pi','CPU ARM',[['Sparse Tensor Core','CPU, sem Tensor Core','no'],['Prefill','sem kernel 2:4','no'],['Decode, 1 pedido','sem kernel 2:4','no'],['Memória','nenhuma: os zeros ficam guardados','no'],['Software','llama.cpp sem formato 2:4','no'],['Estruturado','acelera','ok']]]
+];
+$('mach').innerHTML=MACH.map(([n,s,rows])=>`<article><h3>${n}</h3><span class="sm mu">${s}</span><ul>${rows.map(([a,b,c])=>`<li><span>${a}</span><span><span class="tag ${T[c]}">${c==='ok'?'sim':c==='no'?'não':'depende'}</span> ${b}</span></li>`).join('')}</ul></article>`).join('');
+}
+</script>
+</body>
+</html>

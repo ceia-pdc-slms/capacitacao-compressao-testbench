@@ -1,0 +1,232 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Runtimes na T4 e na Spark</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Gerado por claude/spark/gerar_tabelas_html.py a partir deste modelo. Não edite o .html direto. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #1b1f24;
+  --muted: #5b6573;
+  --line: #dde1e7;
+  --t4: #6b7480;
+  --spark: #2f6f4f;
+  --spark-soft: #e7f1ec;
+  --up: #1f6b45;
+  --down: #a4401c;
+  --down-soft: #f8e9e2;
+  --inc: #8a6a12;
+  --inc-soft: #f6efd9;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171b; --surface: #1b1f24; --fg: #e6e9ed; --muted: #9aa4b1; --line: #2c323a;
+    --t4: #9aa4b1; --spark: #7cc7a0; --spark-soft: #1d2c25; --up: #7cc7a0; --down: #f0a07e; --down-soft: #33231d;
+    --inc: #e2c26a; --inc-soft: #2f2a1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171b; --surface: #1b1f24; --fg: #e6e9ed; --muted: #9aa4b1; --line: #2c323a;
+  --t4: #9aa4b1; --spark: #7cc7a0; --spark-soft: #1d2c25; --up: #7cc7a0; --down: #f0a07e; --down-soft: #33231d;
+  --inc: #e2c26a; --inc-soft: #2f2a1a;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 32px; }
+header { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0; text-wrap: balance; font-weight: 700; }
+h2 { font-size: 20px; margin: 0; text-wrap: balance; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+.lead { color: var(--muted); }
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.spec div { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
+.spec b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.spec span { font-family: var(--font-data); font-size: 13px; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; font-weight: 600; color: var(--muted); }
+thead tr.grp th { font-size: 13px; color: var(--fg); text-align: center; border-bottom: 0; padding-bottom: 2px; }
+td:first-child, th:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+td { font-family: var(--font-data); font-size: 14px; }
+.main td { font-size: 15px; padding-block: 9px; }
+.main td:first-child { font-size: 14.5px; }
+td:first-child { font-family: var(--font-body); font-size: 14px; }
+td small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; line-height: 1.3; }
+tr.blk td { font-family: var(--font-body); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--muted); background: var(--bg); padding-top: 10px; }
+.t4 { color: var(--t4); }
+.sp { color: var(--spark); font-weight: 500; }
+.gp { border-right: 1px solid var(--line); }
+.g { font-weight: 600; color: var(--up); }
+.g.dn { color: var(--down); background: var(--down-soft); }
+.g.inc { color: var(--inc); background: var(--inc-soft); }
+.g.na { color: var(--muted); font-weight: 400; }
+.foot { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; max-width: 86ch; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.two > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.tag { display: inline-block; align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; }
+.tag.t4b { background: var(--line); color: var(--fg); }
+.tag.spb { background: var(--spark-soft); color: var(--spark); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend .l-up::before { background: var(--up); }
+.legend .l-inc::before { background: var(--inc); }
+.legend .l-dn::before { background: var(--down); }
+ul.notes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 86ch; }
+ul.notes b { font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Semana 9 · runtimes de inferência · reunião geral</span>
+    <h1>Runtimes na T4 e na Spark</h1>
+    <p class="lead">Qwen2.5-1.5B-Instruct FP16 · llama.cpp 307e3f1, Ollama 0.40.16, vLLM 0.34.0 · mesmo cliente nas duas máquinas</p>
+  </header>
+
+  <div class="spec">
+    <div><b>T4 (Kaggle)</b><span>sm_75 · 16 GB · 320 GB/s · 70 W</span></div>
+    <div><b>DGX Spark (spark-d985)</b><span>GB10 sm_121 · 128 GB unificada · 273 GB/s</span></div>
+  </div>
+
+  <section>
+    <h2>Comparativo T4 × Spark</h2>
+    <div class="legend"><span class="l-up">Spark melhor</span><span class="l-inc">inconclusivo (faixa contém 1)</span><span class="l-dn">T4 melhor</span></div>
+    <div class="scroll main">
+      <table>
+        <thead>
+          <tr class="grp"><th></th><th colspan="3" class="gp">llama.cpp</th><th colspan="3" class="gp">Ollama</th><th colspan="3">vLLM</th></tr>
+          <tr><th>Medida</th>
+            <th>T4</th><th>Spark</th><th class="gp">ganho</th>
+            <th>T4</th><th>Spark</th><th class="gp">ganho</th>
+            <th>T4</th><th>Spark</th><th>ganho</th></tr>
+        </thead>
+        <tbody>
+<tr class="blk"><td colspan="10">Vazão · média ± DP</td></tr>
+<tr><td>Vazão, 1 req. (tok/s)</td><td class="t4">60<small>± 2 · n=3</small></td><td class="sp">68<small>± 2 · n=2</small></td><td class="g gp">1,14×<small>1,08 a 1,19</small></td><td class="t4">62<small>n=1</small></td><td class="sp">69<small>± 0 · n=2</small></td><td class="g gp">1,12×<small>1,12 a 1,12</small></td><td class="t4">66<small>± 1 · n=2</small></td><td class="sp">59<small>± 0 · n=2</small></td><td class="g dn">0,89×<small>0,88 a 0,91</small></td></tr>
+<tr><td>Vazão, 4 req. (tok/s)*</td><td class="t4">208<small>n=1</small></td><td class="sp">218<small>± 11 · n=2</small></td><td class="g gp">1,05×<small>1,01 a 1,09</small></td><td class="t4">202<small>n=1</small></td><td class="sp">234<small>± 4 · n=2</small></td><td class="g gp">1,16×<small>1,14 a 1,17</small></td><td class="t4">248<small>± 4 · n=2</small></td><td class="sp">270<small>± 1 · n=2</small></td><td class="g">1,09×<small>1,07 a 1,11</small></td></tr>
+<tr><td>Vazão, 16 req. (tok/s)</td><td class="t4">445<small>± 51 · n=3</small></td><td class="sp">581<small>± 79 · n=2</small></td><td class="g gp">1,30×<small>1,04 a 1,54</small></td><td class="t4">454<small>n=1</small></td><td class="sp">517<small>± 168 · n=2</small></td><td class="g inc gp">1,14×<small>0,88 a 1,40</small></td><td class="t4">794<small>± 22 · n=2</small></td><td class="sp">1.019<small>± 5 · n=2</small></td><td class="g">1,28×<small>1,25 a 1,31</small></td></tr>
+<tr><td>Vazão, 64 req. (tok/s)</td><td class="t4">562<small>± 31 · n=3</small></td><td class="sp">1.064<small>± 9 · n=2</small></td><td class="g gp">1,89×<small>1,77 a 1,97</small></td><td class="t4">558<small>n=1</small></td><td class="sp">992<small>± 336 · n=2</small></td><td class="g gp">1,78×<small>1,35 a 2,20</small></td><td class="t4">1.729<small>± 40 · n=2</small></td><td class="sp">3.002<small>± 51 · n=2</small></td><td class="g">1,74×<small>1,69 a 1,79</small></td></tr>
+<tr class="blk"><td colspan="10">Latência</td></tr>
+<tr><td>TPOT p50, 1 req. (ms)</td><td class="t4">16,0<small>n=24</small></td><td class="sp">13,9<small>n=16</small></td><td class="g gp">1,14×<small>1,12 a 1,15</small></td><td class="t4">15,8<small>n=8</small></td><td class="sp">14,0<small>n=16</small></td><td class="g gp">1,13×<small>1,11 a 1,14</small></td><td class="t4">14,7<small>n=16</small></td><td class="sp">16,7<small>n=16</small></td><td class="g dn">0,88×<small>0,87 a 0,89</small></td></tr>
+<tr><td>TPOT p50, 64 req. (ms)</td><td class="t4">92,3<small>n=384</small></td><td class="sp">42,0<small>n=256</small></td><td class="g gp">2,20×<small>2,17 a 2,20</small></td><td class="t4">105,6<small>n=128</small></td><td class="sp">40,3<small>n=256</small></td><td class="g gp">2,62×<small>2,55 a 2,66</small></td><td class="t4">29,7<small>n=256</small></td><td class="sp">18,8<small>n=256</small></td><td class="g">1,58×<small>1,55 a 1,60</small></td></tr>
+<tr><td>TTFT p95, 64 req. (ms)</td><td class="t4">1.835<small>n=384</small></td><td class="sp">1.573<small>n=256</small></td><td class="g gp">1,17×<small>1,16 a 1,18</small></td><td class="t4">905<small>n=128</small></td><td class="sp">5.105<small>n=256</small></td><td class="g dn gp">0,18×<small>0,15 a 0,18</small></td><td class="t4">606<small>n=256</small></td><td class="sp">220<small>n=256</small></td><td class="g">2,76×<small>2,71 a 2,89</small></td></tr>
+<tr><td>TTFT p50, 1.167 tokens (ms)</td><td class="t4">259<small>n=24</small></td><td class="sp">173<small>n=16</small></td><td class="g gp">1,50×<small>1,46 a 1,55</small></td><td class="t4">–</td><td class="sp">141<small>n=16</small></td><td class="g na gp"></td><td class="t4">376<small>n=16</small></td><td class="sp">69<small>n=16</small></td><td class="g">5,48×<small>5,35 a 5,56</small></td></tr>
+<tr><td>TTFT p50, 3.421 tokens (ms)</td><td class="t4">747<small>n=24</small></td><td class="sp">392<small>n=16</small></td><td class="g gp">1,91×<small>1,87 a 1,98</small></td><td class="t4">–</td><td class="sp">374<small>n=16</small></td><td class="g na gp"></td><td class="t4">2.229<small>n=16</small></td><td class="sp">189<small>n=16</small></td><td class="g">11,81×<small>11,62 a 12,02</small></td></tr>
+<tr class="blk"><td colspan="10">Energia (só GPU)</td></tr>
+<tr><td>Potência da GPU, 1 req. (W)</td><td class="t4">67,5<small>± 0,2 · n=3</small></td><td class="sp">42,3<small>± 1,0 · n=2</small></td><td class="g na gp"></td><td class="t4">67,9<small>n=1</small></td><td class="sp">43,3<small>± 1,6 · n=2</small></td><td class="g na gp"></td><td class="t4">67,9<small>± 0,1 · n=2</small></td><td class="sp">40,6<small>± 2,5 · n=2</small></td><td class="g na"></td></tr>
+<tr><td>Potência da GPU, 64 req. (W)</td><td class="t4">41,1<small>± 2,3 · n=3</small></td><td class="sp">29,3<small>± 1,1 · n=2</small></td><td class="g na gp"></td><td class="t4">36,9<small>n=1</small></td><td class="sp">28,6<small>± 3,2 · n=2</small></td><td class="g na gp"></td><td class="t4">66,8<small>± 2,0 · n=2</small></td><td class="sp">61,5<small>± 4,2 · n=2</small></td><td class="g na"></td></tr>
+<tr><td>Energia, 1 req. (mJ/token)</td><td class="t4">1.127<small>± 30 · n=3</small></td><td class="sp">619<small>± 35 · n=2</small></td><td class="g gp">1,82×<small>1,70 a 1,93</small></td><td class="t4">1.095<small>n=1</small></td><td class="sp">625<small>± 23 · n=2</small></td><td class="g gp">1,75×<small>1,71 a 1,80</small></td><td class="t4">1.021<small>± 13 · n=2</small></td><td class="sp">683<small>± 46 · n=2</small></td><td class="g">1,50×<small>1,42 a 1,58</small></td></tr>
+<tr><td>Energia, 64 req. (mJ/token)</td><td class="t4">73,2<small>± 5,5 · n=3</small></td><td class="sp">27,5<small>± 0,8 · n=2</small></td><td class="g gp">2,66×<small>2,45 a 2,95</small></td><td class="t4">66,2<small>n=1</small></td><td class="sp">30,0<small>± 7,0 · n=2</small></td><td class="g gp">2,20×<small>1,89 a 2,64</small></td><td class="t4">38,6<small>± 0,2 · n=2</small></td><td class="sp">20,5<small>± 1,1 · n=2</small></td><td class="g">1,89×<small>1,81 a 1,97</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <span>Prompt de 65 tokens e 64 de saída, salvo indicação. n = repetições (vazão, energia) ou requisições (latência). Ganho = quanto a Spark é melhor. Faixa: IC 95% por bootstrap na latência; pior e melhor combinação de repetições na vazão e na energia.</span>
+      <span>* llama.cpp com 4 req. na T4 vem da rodada 1. – Ollama na T4 sem varredura de prompt. Ollama na Spark com 16 e 64 req.: pausa de 2,4 e 5,1 s só na repetição 1.</span>
+      <span>Energia = potência da GPU no nvidia-smi ÷ vazão. Escopos diferentes (T4: placa inteira; GB10: só a GPU do chip), então é indicativa.</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tabela da semana 9, nas duas máquinas</h2>
+    <div class="two">
+      <div>
+        <span class="tag t4b">T4</span>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Medida</th><th>llama.cpp</th><th>Ollama</th><th>vLLM</th></tr></thead>
+            <tbody>
+<tr><td>Vazão, 1 req. (tok/s)</td><td class="">60<small>± 2 · n=3</small></td><td class="">62<small>n=1</small></td><td class="">66<small>± 1 · n=2</small></td></tr>
+<tr><td>Vazão, 16 req. (tok/s)</td><td class="">445<small>± 51 · n=3</small></td><td class="">454<small>n=1</small></td><td class="">794<small>± 22 · n=2</small></td></tr>
+<tr><td>Vazão, 64 req. (tok/s)</td><td class="">562<small>± 31 · n=3</small></td><td class="">558<small>n=1</small></td><td class="">1.729<small>± 40 · n=2</small></td></tr>
+<tr><td>TPOT p50, 64 req. (ms)</td><td class="">92,3<small>n=384</small></td><td class="">105,6<small>n=128</small></td><td class="">29,7<small>n=256</small></td></tr>
+<tr><td>TTFT p50, 1.167 tokens (ms)</td><td class="">259<small>n=24</small></td><td class="">–</td><td class="">376<small>n=16</small></td></tr>
+<tr><td>TTFT p50, 3.421 tokens (ms)</td><td class="">747<small>n=24</small></td><td class="">–</td><td class="">2.229<small>n=16</small></td></tr>
+<tr><td>Memória de GPU, pico (MiB)</td><td>10.351</td><td>10.411</td><td>12.627</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <span class="tag spb">DGX Spark</span>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Medida</th><th>llama.cpp</th><th>Ollama</th><th>vLLM</th></tr></thead>
+            <tbody>
+<tr><td>Vazão, 1 req. (tok/s)</td><td class="">68<small>± 2 · n=2</small></td><td class="">69<small>± 0 · n=2</small></td><td class="">59<small>± 0 · n=2</small></td></tr>
+<tr><td>Vazão, 16 req. (tok/s)</td><td class="">581<small>± 79 · n=2</small></td><td class="">517<small>± 168 · n=2</small></td><td class="">1.019<small>± 5 · n=2</small></td></tr>
+<tr><td>Vazão, 64 req. (tok/s)</td><td class="">1.064<small>± 9 · n=2</small></td><td class="">992<small>± 336 · n=2</small></td><td class="">3.002<small>± 51 · n=2</small></td></tr>
+<tr><td>TPOT p50, 64 req. (ms)</td><td class="">42,0<small>n=256</small></td><td class="">40,3<small>n=256</small></td><td class="">18,8<small>n=256</small></td></tr>
+<tr><td>TTFT p50, 1.167 tokens (ms)</td><td class="">173<small>n=16</small></td><td class="">141<small>n=16</small></td><td class="">69<small>n=16</small></td></tr>
+<tr><td>TTFT p50, 3.421 tokens (ms)</td><td class="">392<small>n=16</small></td><td class="">374<small>n=16</small></td><td class="">189<small>n=16</small></td></tr>
+<tr><td>Memória de GPU, pico (MiB)</td><td>n/d</td><td>n/d</td><td>n/d</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Referência sem servidor</th><th>T4</th><th>Spark</th><th>ganho</th></tr></thead>
+        <tbody>
+          <tr><td>llama-bench tg128, decode 1 seq. (tok/s, FA on)</td><td class="t4">64,8<small>± 0,1 · n=3</small></td><td class="sp">75,0<small>± 0,3 · n=3</small></td><td class="g">1,16×</td></tr>
+          <tr><td>llama-bench pp3072, prefill (tok/s, FA on)</td><td class="t4">5.441<small>± 12 · n=3</small></td><td class="sp">11.419<small>± 40 · n=3</small></td><td class="g">2,10×</td></tr>
+          <tr><td>llama-bench pp3072, prefill (tok/s, FA off)</td><td class="t4">3.938<small>± 7 · n=3</small></td><td class="sp">6.787<small>± 32 · n=3</small></td><td class="g">1,72×</td></tr>
+          <tr><td>batched-bench, 64 seq. (tok/s de decode)</td><td class="t4">1.728<small>n=1</small></td><td class="sp">2.641<small>n=1</small></td><td class="g">1,53×</td></tr>
+          <tr><td>vllm bench latency, lote 1 (ms/token)</td><td class="t4">14,7<small>n=10</small></td><td class="sp">15,3<small>n=10</small></td><td class="g dn">0,96×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <span>Vazão: média ± desvio padrão entre repetições. TTFT e TPOT: percentil sobre todas as requisições juntas. n/d: memória unificada, o nvidia-smi não informa (vLLM limitado a 12%, 14,6 GiB).</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>O que os números mostram</h2>
+    <ul class="notes">
+      <li><b>1 requisição:</b> Spark 1,13–1,14× mais rápida no llama.cpp e no Ollama. O limite é a banda de memória, e ela usa ~96% da dela contra ~72% na T4.</li>
+      <li><b>Prefill e 64 requisições:</b> Spark 1,5–2,6× melhor. O limite é o cálculo.</li>
+      <li><b>vLLM com prompt longo:</b> 11,8× com FlashAttention 2 na Spark (na T4 era TRITON_ATTN).</li>
+      <li><b>vLLM com 1 requisição:</b> mais lento na Spark (0,88×). A causa está abaixo.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Por que o vLLM perde com 1 requisição na Spark</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Tempo por token, lote 1</th><th>llama.cpp</th><th>vLLM</th><th>diferença</th></tr></thead>
+        <tbody>
+          <tr><td>Multiplicações matriz × vetor na GPU (ms)</td><td>12,3</td><td>14,7</td><td>+2,4</td></tr>
+          <tr><td>Banda efetiva nessas multiplicações (GB/s)</td><td>251</td><td>210</td><td></td></tr>
+          <tr><td>Motor sem servidor (ms/token)</td><td>13,3</td><td>15,3</td><td>+2,0</td></tr>
+          <tr><td>Pelo servidor HTTP, TPOT p50 (ms)</td><td>13,9<small>n=16</small></td><td>16,7<small>n=16</small></td><td>+2,8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="notes">
+      <li><b>~2 ms:</b> o gemv do cuBLAS chega a 77% da banda, contra 92% do kernel próprio do llama.cpp.</li>
+      <li><b>~1,4 ms:</b> o caminho do servidor HTTP na CPU ARM (na T4 era zero).</li>
+      <li><b>Descartados:</b> o kernel de atenção e os CUDA graphs.</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <span>Limites: 2 repetições na Spark e 1 a 3 na T4, ordem fixa, pontos de 2 a 11 s, cliente que espera cada resposta antes de enviar a próxima. Dados em claude/resultados/; tabelas geradas por claude/spark/comparar_t4_spark.py.</span>
+  </div>
+</div>
+
+</body></html>

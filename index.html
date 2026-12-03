@@ -131,6 +131,9 @@ const LABS = [
   { id: "pruning", tipo: "keyword", titulo: "Pruning não estruturado", semana: 8, quem: "João", status: "ok",
     desc: "Qual peso sai, o que acontece ao desligar conexões, o SparseGPT passo a passo e o que falta para o pruning dar 2× de velocidade.",
     href: "apresentacoes/semana-08_2026-11-06/keyword_joao_pruning-1-nao-estruturado/html_com_lab/laboratorio/index.html" },
+  { id: "pruning2", tipo: "keyword", titulo: "Pruning estruturado e sparsity 2:4", semana: 11, quem: "Wevton", status: "ok",
+    desc: "Uma matriz podada de três jeitos, o que o 2:4 guarda e quanto economiza, por que acelera o prefill e atrasa o decode, largura × profundidade no Minitron e o veredito para Spark, Jetson e Raspberry.",
+    href: "apresentacoes/semana-11_2026-12-04/keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/resumo-interativo.html" },
   { id: "testbench", tipo: "ferramenta", titulo: "Testbench", semana: null, quem: "time", status: "proto",
     desc: "A bancada de medição: pipelines configuráveis, execução com log ao vivo e comparação de resultados com a procedência lado a lado.",
     href: "testbench/index.html" },
@@ -139,6 +142,10 @@ const TIPOS = { todos: "Todos", oficina: "Oficinas", keyword: "Keywords", ferram
 const STATUS = { ok: ["Disponível", "ok"], proto: ["Protótipo", "acc"], breve: ["Em breve", ""] };
 
 const MATERIAIS = [
+  ["Pruning estruturado e sparsity 2:4", "Keyword · semana 11 · Wevton", "apresentacoes/semana-11_2026-12-04/keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/pruning-estruturado-e-sparsity-2-4.pdf"],
+  ["Pruning 2:4: apresentação interativa", "Keyword · semana 11 · Wevton", "apresentacoes/semana-11_2026-12-04/keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/apresentacao-interativa.html"],
+  ["Pruning 2:4: resumo interativo", "Keyword · semana 11 · Wevton", "apresentacoes/semana-11_2026-12-04/keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/resumo-interativo.html"],
+  ["Runtimes: resultados T4 × Spark", "Principal · semana 9 · Wevton", "apresentacoes/semana-09_2026-11-13/principal_wevton_runtimes-de-inferencia/runtimes-t4-e-spark.html"],
   ["Runtimes de inferência", "Principal · semana 9 · Wevton", "apresentacoes/semana-09_2026-11-13/principal_wevton_runtimes-de-inferencia/runtimes_semana9.pdf"],
   ["Pruning não estruturado", "Keyword · semana 8 · João", "apresentacoes/semana-08_2026-11-06/keyword_joao_pruning-1-nao-estruturado/pruning-nao-estruturado.pdf"],
   ["Pruning: apresentação interativa", "Keyword · semana 8 · João", "apresentacoes/semana-08_2026-11-06/keyword_joao_pruning-1-nao-estruturado/html_com_lab/index.html"],
@@ -160,6 +167,7 @@ const MATERIAIS = [
   ["Guia de estudo: quantização", "Keyword · semana 2 · Beatriz", "apresentacoes/semana-02_2026-09-25/keyword_beatriz_quantizacao-1-representacao-numerica/guia-de-estudo.md"],
   ["O que é um kernel", "Keyword · semana 3 · João", "apresentacoes/semana-03_2026-10-02/keyword_joao_kernels-1-o-que-e-um-kernel/kernel_hpc_01_o_que_e_um_kernel.ipynb"],
   ["Kernels: slides", "Keyword · semana 3 · João", "apresentacoes/semana-03_2026-10-02/keyword_joao_kernels-1-o-que-e-um-kernel/kernels-o-que-e-um-kernel.pdf"],
+  ["Git e GitHub: alinhamento técnico", "Oficina · semana 1 · Wevton", "apresentacoes/semana-01_2026-09-18/principal_wevton_debrief-e-git-na-pratica/git-e-github-alinhamento-tecnico.pdf"],
   ["Rodar um SLM local", "Atividade · semana 1 · Beatriz", "apresentacoes/semana-01_2026-09-18/atividade_beatriz_rodar-modelo-local/README.md"],
   ["SLMs: guia didático", "Abertura · Beatriz", "apresentacoes/semana-00_2026-09-11/material_beatriz_guia-didatico-slms/guia-didatico-slms.pdf"],
   ["Infraestrutura de inferência", "Keyword · semana 1 · Marcos", "apresentacoes/semana-01_2026-09-18/keyword_marcos_infraestrutura-de-inferencia-1/infraestrutura-de-inferencia-1.pdf"],

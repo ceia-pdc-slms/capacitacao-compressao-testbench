@@ -5,7 +5,7 @@
 | **Tema** | Debrief: o que deu errado ao rodar um modelo + Git na prática (oficina) | Infraestrutura de inferência 1/2 — servir é diferente de treinar |
 | **Quem** | Wevton | Marcos |
 | **Pasta** | `principal_wevton_debrief-e-git-na-pratica/` | `keyword_marcos_infraestrutura-de-inferencia-1/` |
-| **Material** | *sem material no repositório* | [Slides (PDF)](keyword_marcos_infraestrutura-de-inferencia-1/infraestrutura-de-inferencia-1.pdf) |
+| **Material** | [Slides de Git e GitHub (PDF)](principal_wevton_debrief-e-git-na-pratica/git-e-github-alinhamento-tecnico.pdf) | [Slides (PDF)](keyword_marcos_infraestrutura-de-inferencia-1/infraestrutura-de-inferencia-1.pdf) |
 
 ## Perguntas a fechar
 

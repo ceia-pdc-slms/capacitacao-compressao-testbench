@@ -5,7 +5,7 @@
 | **Tema** | Runtimes de inferência: Ollama, llama.cpp, vLLM, TensorRT-LLM | Quantização 3/3 — formatos na prática e QAT/QLoRA |
 | **Quem** | Wevton | Pedro |
 | **Pasta** | `principal_wevton_runtimes-de-inferencia/` | `keyword_pedro_quantizacao-3-formatos-qat-qlora/` |
-| **Material** | [PDF](principal_wevton_runtimes-de-inferencia/runtimes_semana9.pdf)
+| **Material** | [PDF](principal_wevton_runtimes-de-inferencia/runtimes_semana9.pdf) · [Resultados T4 × Spark (interativo)](principal_wevton_runtimes-de-inferencia/runtimes-t4-e-spark.html) | — |
 
 ## Perguntas a fechar
 
