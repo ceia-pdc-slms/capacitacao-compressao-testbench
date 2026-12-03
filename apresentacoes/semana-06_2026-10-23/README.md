@@ -5,7 +5,7 @@
 | **Tema** | Como um modelo gera texto: prefill, decode, KV cache, sampling | Quantização 2/3 — granularidade e outliers |
 | **Quem** | Beatriz | Wevton |
 | **Pasta** | `principal_beatriz_como-um-modelo-gera-texto/` | `keyword_wevton_quantizacao-2-granularidade-e-outliers/` |
-| **Material** | [Slides (PDF)](principal_beatriz_como-um-modelo-gera-texto/como-um-modelo-gera-texto.pdf) · [Slides (PPTX)](principal_beatriz_como-um-modelo-gera-texto/como-um-modelo-gera-texto.pptx) · [Código: gera_texto.py](principal_beatriz_como-um-modelo-gera-texto/gera_texto.py) | — |
+| **Material** | [Slides (PDF)](principal_beatriz_como-um-modelo-gera-texto/como-um-modelo-gera-texto.pdf) · [Slides (PPTX)](principal_beatriz_como-um-modelo-gera-texto/como-um-modelo-gera-texto.pptx) · [Código: gera_texto.py](principal_beatriz_como-um-modelo-gera-texto/gera_texto.py) | [Slides (PDF)](keyword_wevton_quantizacao-2-granularidade-e-outliers/quantizacao-outliers-e-granularidade.pdf) · [Apresentação interativa](keyword_wevton_quantizacao-2-granularidade-e-outliers/quantizacao-como-os-algoritmos-lidam-com-outliers.html) |
 
 ## Perguntas a fechar
 
