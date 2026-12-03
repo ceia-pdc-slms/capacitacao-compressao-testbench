@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0f12">
+  <title>FlashAttention e GEMM de baixa precisão · Apresentação</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="style.css?v=24">
+</head>
+<body class="deck">
+  <nav class="toolbar" aria-label="Controles da apresentação">
+    <button class="icon-button" id="menu-toggle" type="button" aria-expanded="false" aria-controls="indice" aria-label="Abrir índice">
+      <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+    <div class="toolbar-group">
+      <span class="step-dots" id="step-dots" aria-hidden="true"></span>
+      <button class="icon-button" id="print-pdf" type="button" aria-label="Gerar PDF" title="Gerar PDF">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
+      </button>
+      <button class="icon-button" id="zoom-out" type="button" aria-label="Diminuir zoom" title="Diminuir zoom">−</button>
+      <button class="icon-button" id="zoom-in" type="button" aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
+    </div>
+  </nav>
+
+  <aside class="index-panel" id="indice" aria-label="Índice" hidden>
+    <p class="index-title">Índice</p>
+    <ol id="index-list"></ol>
+  </aside>
+
+  <div class="viewport" id="viewport">
+    <div class="stage-frame" id="stage-frame">
+      <main class="stage" id="stage" aria-label="Apresentação">
+
+        <section class="slide cover" id="capa" data-title="FlashAttention e GEMM de baixa precisão">
+          <a class="abrir-lab" href="laboratorio.html?origem=capa">Abrir laboratório <span aria-hidden="true">↗</span></a>
+          <header class="abertura"><div><p class="kicker">Kernels / HPC · parte 2 de 2</p>
+          <h1>FlashAttention e GEMM<br>de <span class="hl">baixa precisão</span></h1></div>
+          <p class="lede">Por que um kernel <strong>W4A16</strong> precisa ser escrito <em>à mão</em>?</p></header>
+          <figure class="band">
+            <svg id="capa-blocos" viewBox="0 0 1360 400" role="img" aria-label="Animação: atenção calculada em blocos. Cada bloco de linhas de Q percorre todos os blocos de K e V; cada bloco da matriz de atenção acende ao ser calculado e logo se apaga, sem ser guardado, enquanto o bloco correspondente da saída O se completa."></svg>
+          </figure>
+        </section>
+
+        <section class="slide content" id="gargalos" data-title="O que torna uma operação lenta?" data-steps="3">
+          <header class="slide-head"><h2>O que torna uma operação lenta?</h2></header>
+          <svg class="diagram" id="gargalos-fig" viewBox="0 0 1360 600" role="img" aria-label="À esquerda, uma operação limitada pela memória (memory-bound), como softmax, layer norm ou funções de ativação, típica do decode: os dados chegam da memória global sem parar, mas a maior parte das unidades de cálculo fica ociosa; o tempo de memória domina. Estratégia: movimentar menos dados. À direita, uma operação limitada pela computação (compute-bound), como uma multiplicação matricial com alta reutilização de dados, típica do prefill: poucos dados chegam e todas as unidades de cálculo ficam ocupadas; o tempo de computação domina. Estratégia: aproveitar melhor a computação."></svg>
+        </section>
+
+        <section class="slide content" id="atencao-padrao" data-title="O problema da atenção convencional" data-steps="5">
+          <header class="slide-head"><h2>O problema da atenção convencional</h2></header>
+          <svg class="diagram" id="atencao-padrao-fig" viewBox="0 0 1360 640" role="img" aria-label="A atenção O = softmax(Q K transposta dividido pela raiz de d) V, com d a dimensão de cada cabeça, executada em três kernels separados. Kernel 1 lê Q e K da memória global (HBM ou GDDR), calcula S (Scores), igual a Q K transposta dividido pela raiz de d, e escreve S na memória global. Kernel 2 lê S, calcula P (Probabilities) aplicando softmax a S e escreve P na memória global. Kernel 3 lê P e V, calcula O (Output), igual a P V, e escreve O. Leituras da memória global aparecem em azul-turquesa e escritas em laranja. S e P têm N por N elementos, com N o número de tokens. Em FP16, por cabeça de atenção, uma dessas matrizes ocupa 2 MiB com 1.024 tokens, 8 MiB com 2.048, 32 MiB com 4.096, 128 MiB com 8.192 e 512 MiB com 16.384. Mensagem: calculamos duas matrizes enormes que só servem como resultados intermediários."></svg>
+        </section>
+
+        <section class="slide content" id="flashattention" data-title="FlashAttention: calcular sem materializar" data-steps="4">
+          <header class="slide-head"><h2>FlashAttention: calcular sem materializar</h2></header>
+          <svg class="diagram" id="flash-fig" viewBox="0 0 1360 640" role="img" aria-label="Animação: Q, K, V e O ficam na memória global (HBM ou GDDR), divididos em 4 blocos. Um único kernel fundido traz para a memória on-chip (shared memory + registradores) um bloco Q i e, um de cada vez, os blocos K j e V j; calcula o bloco S i j na memória on-chip, atualiza o máximo e a soma parciais do softmax e acumula a saída O i, que só é escrita na memória global ao final. S e P nunca são guardadas na memória global. Três cards: tiling, divisão de Q, K e V em blocos que cabem na memória on-chip; softmax online, calcula a atenção progressivamente, atualizando os resultados anteriores a cada novo bloco; fusão de kernels, um só kernel, S e P nunca vão para a memória global; entre a memória global e o kernel só trafegam Q, K, V e O, o que reduz a movimentação de dados. Resultados no GPT-2 medium, A100, 1.024 tokens, forward e backward: operações 66,6 GFLOPs na atenção convencional e 75,2 no FlashAttention, 13% a mais; tráfego com a HBM 40,3 GB contra 4,4 GB, cerca de 9 vezes menos; tempo 41,7 ms contra 7,3 ms, cerca de 5,7 vezes mais rápido."></svg>
+        </section>
+
+        <section class="slide content" id="flashattention-2" data-title="FlashAttention-2: aproveitando melhor a GPU" data-steps="3">
+          <header class="slide-head"><h2>FlashAttention-2: aproveitando melhor a GPU</h2></header>
+          <svg class="diagram" id="flash2-fig" viewBox="0 0 1360 640" role="img" aria-label="Evolução do FlashAttention para o FlashAttention-2. FlashAttention: move menos dados; reduz a movimentação entre a memória global e as unidades de cálculo e não armazena as matrizes intermediárias completas. FlashAttention-2: mantém essas vantagens e usa melhor a GPU; reduz operações que não aproveitam os Tensor Cores, distribui melhor o trabalho entre as unidades da GPU e reduz a comunicação e a sincronização entre grupos de threads. Resultado: cerca de 2 vezes mais rápido que o FlashAttention original nos benchmarks de atenção. Os dois calculam a mesma atenção, sem aproximação. Referências: Dao et al., 2022; Dao, 2023."></svg>
+        </section>
+
+        <section class="slide content" id="gemm-quantizada" data-title="GEMM de baixa precisão" data-steps="3">
+          <header class="slide-head"><h2>GEMM de baixa precisão</h2></header>
+          <svg class="diagram" id="gemm-fig" viewBox="0 0 1360 600" role="img" aria-label="GEMM significa General Matrix Multiplication: a multiplicação de matrizes das camadas lineares, Y = X W, em que X são as ativações e W, os pesos. O formato de precisão de uma GEMM é indicado pela letra W seguida dos bits dos pesos (weights) e pela letra A seguida dos bits das ativações (activations). W16A16: pesos e ativações em 16 bits (FP16), sem quantização. W4A16: pesos em 4 bits (INT4) e ativações em 16 bits (FP16), ou seja, só os pesos são quantizados."></svg>
+        </section>
+
+        <section class="slide content" id="quantizar-nao-acelera" data-title="Quantizar não significa acelerar" data-steps="4">
+          <header class="slide-head"><h2>Quantizar não significa acelerar</h2></header>
+          <svg class="diagram" id="quant-fig" viewBox="0 0 1360 640" role="img" aria-label="Os Tensor Cores da arquitetura Ampere multiplicam FP16 por FP16, mas não INT4 por FP16: os pesos precisam virar FP16 antes da multiplicação. Implementação ingênua, com dois kernels: o kernel 1 lê os pesos INT4 (0,5 byte por peso), desquantiza e escreve a matriz inteira em FP16 na memória global (2 bytes); o kernel 2 lê os pesos FP16 (2 bytes) e faz a GEMM nos Tensor Cores FP16. Total de 4,5 bytes por peso, mais que os 2 bytes do FP16 sem quantização. Implementação fundida, com um kernel: carrega blocos INT4 (0,5 byte por peso), desquantiza nos registradores e faz a mesma GEMM nos Tensor Cores FP16; a matriz FP16 nunca vai para a memória global. As duas versões usam os Tensor Cores FP16; a diferença é onde fica W em FP16. Custo: a desquantização ocupa instruções no laço principal da GEMM."></svg>
+        </section>
+
+        <section class="slide content" id="marlin" data-title="MARLIN: como fazer W4A16 valer a pena?" data-steps="4">
+          <header class="slide-head"><h2>MARLIN: como fazer W4A16 valer a pena?</h2></header>
+          <svg class="diagram" id="marlin-fig" viewBox="0 0 1360 640" role="img" aria-label="Três otimizações do MARLIN, cada uma com uma pequena ilustração. Reorganização dos pesos: os pesos são ordenados offline para facilitar o acesso aos dados; blocos misturados viram blocos agrupados. Desquantização rápida: instruções especializadas convertem dois pesos INT4 em dois valores FP16 de uma vez. Pipeline: carregamento, desquantização e cálculo se sobrepõem; cada quadrado numerado é um tile; enquanto um tile é calculado, o seguinte é desquantizado e o próximo é carregado. Resultado: cerca de 3,9 vezes mais rápido que FP16 em multiplicações de matrizes grandes na NVIDIA A10, com lotes de até cerca de 16 a 32 tokens."></svg>
+        </section>
+
+        <section class="slide content" id="qserve" data-title="QServe: por que W4A4 perde para W8A8?" data-steps="3">
+          <header class="slide-head"><h2>QServe: por que W4A4 perde para W8A8?</h2></header>
+          <svg class="diagram" id="qserve-fig" viewBox="0 0 1360 640" role="img" aria-label="Problema: no Llama-2-7B na A100, W8A8 no TensorRT-LLM gera 2.104 tokens por segundo, e W4A4 no Atom, só 986. Os Tensor Cores INT4 produzem resultados parciais que os CUDA Cores desquantizam: não é só usar 4 bits; com escalas por grupo, os resultados parciais são desquantizados várias vezes durante a multiplicação. Solução do QServe, W4A8KV4: pesos em 4 bits, para ler menos bytes; ativações em 8 bits, para a GEMM rodar nos Tensor Cores INT8; KV cache em 4 bits, para o decode ler menos memória, o que é essencial em contextos longos, em que o KV cache cresce. Resultado: o QServe, com W4A8KV4, atinge de 1,2 a 2,4 vezes o throughput máximo do TensorRT-LLM na A100, comparado com a melhor configuração do TensorRT-LLM entre FP16, W4A16 e W8A8: 1,2 vez no Llama-3-8B e 2,4 vezes no Qwen1.5-72B."></svg>
+        </section>
+
+        <section class="slide content" id="a-mao" data-title="Por que escrever o kernel W4A16 à mão?" data-steps="4">
+          <header class="slide-head"><h2>Por que escrever o kernel W4A16 à mão?</h2></header>
+          <svg class="diagram" id="amao-fig" viewBox="0 0 1360 640" role="img" aria-label="O pseudocódigo tem duas linhas: W fp16 igual a dequantize de W int4; Y igual a X vezes W fp16. O kernel rápido precisa decidir: a organização física dos pesos, as instruções de desquantização, a divisão entre threads e warps, o uso de registradores, memória compartilhada e cache L2, o uso dos Tensor Cores, a sobreposição de carga, desquantização e cálculo, e a ordem das instruções. Compiladores como o Triton automatizam parte dessas decisões, mas não garantem um kernel perto do ótimo a partir de uma descrição genérica. As quatro ideias: FlashAttention, evitar mover dados desnecessários; FlashAttention-2, dividir melhor o trabalho; MARLIN, mover dados comprimidos e desquantizá-los rápido; QServe, projetar a quantização pensando no hardware. Desempenho não é propriedade só do algoritmo: vem da interação entre algoritmo, implementação e hardware."></svg>
+        </section>
+
+        <section class="slide cover encerramento" id="encerramento" data-title="Encerramento">
+          <a class="abrir-lab" href="laboratorio.html?origem=encerramento">Abrir laboratório <span aria-hidden="true">↗</span></a>
+          <h1>Obrigado!</h1>
+          <section class="refs" aria-labelledby="refs-titulo">
+            <h2 class="refs-titulo" id="refs-titulo">Referências principais</h2>
+            <div class="refs-lista">
+              <a class="ref" href="https://arxiv.org/abs/2205.14135">
+                <span class="ref-img"><img src="assets/flashattention-figura1.png?v=1" alt="Figura 1 do artigo: hierarquia de memória da GPU (SRAM, HBM e DRAM, com largura de banda e capacidade) e o FlashAttention, que copia blocos de Q, K e V para a SRAM, calcula cada bloco da atenção ali e escreve só a saída na HBM."></span>
+                <span class="ref-nome"><strong>FlashAttention</strong> Fast and Memory-Efficient Exact Attention with IO-Awareness</span>
+                <span class="ref-autor">Dao et al., NeurIPS 2022</span>
+              </a>
+              <a class="ref" href="https://arxiv.org/abs/2307.08691">
+                <span class="ref-img"><img src="assets/flashattention2-figura1.png?v=1" alt="Figura 1 do artigo: K e V divididos em dois blocos; cada bloco de scores é calculado na SRAM e a saída é corrigida pelo novo denominador do softmax (softmax online)."></span>
+                <span class="ref-nome"><strong>FlashAttention-2</strong> Faster Attention with Better Parallelism and Work Partitioning</span>
+                <span class="ref-autor">Tri Dao, ICLR 2024</span>
+              </a>
+              <a class="ref" href="https://arxiv.org/abs/2408.11743">
+                <span class="ref-img"><img src="assets/marlin-figura3.png?v=1" alt="Figura 3 do artigo: níveis de pipeline do kernel MARLIN; enquanto os Tensor Cores calculam, os pesos de etapas seguintes já estão sendo desquantizados, copiados para a memória compartilhada e lidos da HBM."></span>
+                <span class="ref-nome"><strong>MARLIN</strong> Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models</span>
+                <span class="ref-autor">Frantar et al., PPoPP 2025</span>
+              </a>
+              <a class="ref" href="https://arxiv.org/abs/2405.04532">
+                <span class="ref-img"><img src="assets/qserve-figura3.png?v=1" alt="Figura 3 do artigo: roofline da A100 para LLM serving, com as regiões em que W4A16, W4A8 e W8A8 rendem mais, conforme a intensidade computacional."></span>
+                <span class="ref-nome"><strong>QServe</strong> W4A8KV4 Quantization and System Co-design for Efficient LLM Serving</span>
+                <span class="ref-autor">Lin et al., MLSys 2025</span>
+              </a>
+            </div>
+          </section>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="vendor/katex/katex.min.js"></script>
+  <script>
+  // Fórmulas com o KaTeX local: data-tex="…" (e data-display para bloco).
+  document.querySelectorAll('[data-tex]').forEach(el => {
+    if (window.katex) katex.render(el.dataset.tex, el, { displayMode: el.hasAttribute('data-display'), throwOnError: false });
+    else el.textContent = el.dataset.tex;
+  });
+  </script>
+  <script>
+  // Utilidades dos diagramas SVG: criar elementos, marcar a etapa (data-s, atraso --d) e fórmulas KaTeX
+  // em foreignObject. Animações contínuas usam SVGU.animar: roda só com o slide ativo; movimento
+  // reduzido e impressão ficam no quadro estático.
+  const SVGU = {
+    NS: 'http://www.w3.org/2000/svg',
+    add(tag, attrs, parent, text) {
+      const n = document.createElementNS(SVGU.NS, tag);
+      for (const [k, v] of Object.entries(attrs)) if (v !== undefined) n.setAttribute(k, v);
+      if (text !== undefined) n.textContent = text;
+      parent.append(n);
+      return n;
+    },
+    staged: (s, d = 0, cls = '') => ({ 'data-s': s, style: `--d:${d}`, class: cls }),
+    tex(parent, x, y, w, h, codigo, attrs = {}) {
+      const fo = SVGU.add('foreignObject', { x, y, width: w, height: h, ...attrs }, parent);
+      const div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+      fo.append(div);
+      if (window.katex) katex.render(codigo, div, { throwOnError: false }); else div.textContent = codigo;
+      return fo;
+    },
+    seta(svg, id, cls) {
+      const defs = svg.querySelector('defs') || SVGU.add('defs', {}, svg);
+      const mk = SVGU.add('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
+      SVGU.add('path', { d: 'M0 0 10 5 0 10z', class: cls }, mk);
+      return `url(#${id})`;
+    },
+    // desenhar(t), t em segundos antes da velocidade 1,25×; estatico: o t do quadro de impressão.
+    animar(svg, desenhar, estatico) {
+      const SPEED = 1.25;
+      desenhar(estatico);
+      addEventListener('beforeprint', () => desenhar(estatico));
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const slide = svg.closest('.slide');
+      let inicio = null;
+      requestAnimationFrame(function quadro(agora) {
+        requestAnimationFrame(quadro);
+        if (!slide.classList.contains('active')) { inicio = null; return; }
+        inicio ??= agora;
+        desenhar((agora - inicio) / 1000 * SPEED);
+      });
+    },
+    set(el, k, v) { el._v ??= {}; if (el._v[k] !== v) el.setAttribute(k, el._v[k] = v); },
+    // Troca os trechos $…$ de um texto HTML por fórmulas KaTeX.
+    rico: texto => texto.replace(/\$([^$]+)\$/g, (_, t) => window.katex ? katex.renderToString(t, { throwOnError: false }) : t),
+    // HTML (com $…$) dentro de um foreignObject: cards, textos que quebram linha.
+    html(parent, x, y, w, h, conteudo, attrs = {}) {
+      const fo = SVGU.add('foreignObject', { x, y, width: w, height: h, ...attrs }, parent);
+      const div = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+      div.innerHTML = SVGU.rico(conteudo);
+      fo.append(div);
+      return fo;
+    },
+  };
+  </script>
+  <script>
+  // Capa: atenção em blocos (tiling), como no FlashAttention-2. Laço externo: blocos de linhas Q_i;
+  // laço interno: blocos K_j, V_j. Cada bloco S_ij = Q_i K_jᵀ acende ao ser calculado e se apaga
+  // (não vai para a HBM); a saída O_i se acumula e fica completa ao fim da linha.
+  // Movimento reduzido e impressão mostram o quadro final (O inteira, nenhum bloco de S guardado).
+  (() => {
+    const svg = document.getElementById('capa-blocos');
+    const NS = 'http://www.w3.org/2000/svg';
+    const NR = 6, NC = 16, T = 38, P = 44, BW = 76;   // blocos: linhas, colunas, lado, passo, largura de Q e O
+    const GX = 320, GY = 110, KY = 36, KH = 50, QX = GX - 24 - BW, OX = GX + NC * P - 6 + 48;
+    const BLOCO = 0.1, APAGA = 0.5, ESPERA = 0.5, MANTEM = 2.5, VOLTA = 1.0, SPEED = 1.25;
+    const CALCULO = NR * NC * BLOCO, CICLO = (ESPERA + CALCULO + MANTEM + VOLTA) / SPEED;
+    const add = (tag, attrs, parent = svg, text) => {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      if (text !== undefined) n.textContent = text;
+      parent.append(n);
+      return n;
+    };
+    const set = (el, k, v) => { el._v ??= {}; if (el._v[k] !== v) el.setAttribute(k, el._v[k] = v); };
+    const linhaY = i => GY + i * P, colX = j => GX + j * P;
+
+    const defs = add('defs', {});
+    const mk = add('marker', { id: 'capa-ponta', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto' }, defs);
+    add('path', { d: 'M0 0 10 5 0 10z', class: 'ponta' }, mk);
+
+    const meio = GY + (NR * P - 6) / 2;
+    SVGU.tex(svg, QX - 90, meio - 26, 68, 60, 'Q', { class: 'rot fim' });
+    SVGU.tex(svg, GX - 170, KY, 148, 60, 'K, V', { class: 'rot fim' });
+    SVGU.tex(svg, OX + BW + 22, meio - 26, 68, 60, 'O', { class: 'rot' });
+
+    // Blocos de Q, K/V e O (contorno + preenchimento animado) e a grade de S (só contorno tracejado).
+    const bloco = (x, y, w, h, cls) => {
+      add('rect', { x, y, width: w, height: h, rx: 6, class: 'blk ' + cls });
+      return add('rect', { x, y, width: w, height: h, rx: 6, class: 'fill-' + cls, 'fill-opacity': 0 });
+    };
+    const q = [...Array(NR)].map((_, i) => bloco(QX, linhaY(i), BW, T, 'q'));
+    const k = [...Array(NC)].map((_, j) => bloco(colX(j), KY, T, KH, 'kv'));
+    const o = [...Array(NR)].map((_, i) => {
+      add('rect', { x: OX, y: linhaY(i), width: BW, height: T, rx: 6, class: 'blk o' });
+      return add('rect', { x: OX, y: linhaY(i), width: 0, height: T, rx: 6, class: 'fill-o', 'fill-opacity': .85 });
+    });
+    const tiles = [];
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++) {
+      add('rect', { x: colX(j), y: linhaY(i), width: T, height: T, rx: 5, class: 'ghost' });
+      tiles.push(add('rect', { x: colX(j), y: linhaY(i), width: T, height: T, rx: 5, class: 'tile', 'fill-opacity': 0 }));
+    }
+    const guiaH = add('line', { class: 'guia', opacity: 0 });
+    const guiaV = add('line', { class: 'guia', opacity: 0 });
+    const seta = add('path', { class: 'seta', 'marker-end': 'url(#capa-ponta)', opacity: 0 });
+
+    function desenhar(t) {                              // t em segundos, antes da velocidade
+      const ativo = t >= 0 && t < CALCULO ? Math.floor(t / BLOCO) : -1;
+      const ri = ativo < 0 ? -1 : Math.floor(ativo / NC), cj = ativo < 0 ? -1 : ativo % NC;
+      const volta = Math.min(1, Math.max(0, (t - CALCULO - MANTEM) / VOLTA));
+      tiles.forEach((el, m) => {
+        const dt = t - m * BLOCO;
+        const op = dt < 0 ? 0 : dt < BLOCO ? .95 : .95 * Math.max(0, 1 - (dt - BLOCO) / APAGA);
+        set(el, 'fill-opacity', op.toFixed(3));
+      });
+      q.forEach((el, i) => set(el, 'fill-opacity', i === ri ? .5 : .07));
+      k.forEach((el, j) => set(el, 'fill-opacity', j === cj ? .5 : .07));
+      o.forEach((el, i) => {
+        const f = Math.min(1, Math.max(0, (t - i * NC * BLOCO) / (NC * BLOCO)));
+        set(el, 'width', (BW * f).toFixed(1));
+        set(el, 'fill-opacity', (.85 * (1 - volta)).toFixed(3));
+      });
+      if (ativo < 0) { [guiaH, guiaV, seta].forEach(el => set(el, 'opacity', 0)); return; }
+      const cy = linhaY(ri) + T / 2, cx = colX(cj) + T / 2;
+      set(guiaH, 'x1', QX + BW + 4); set(guiaH, 'x2', colX(cj) - 4); set(guiaH, 'y1', cy); set(guiaH, 'y2', cy);
+      set(guiaV, 'x1', cx); set(guiaV, 'x2', cx); set(guiaV, 'y1', KY + KH + 4); set(guiaV, 'y2', linhaY(ri) - 4);
+      set(guiaH, 'opacity', cj > 0 ? 1 : 0);
+      set(guiaV, 'opacity', ri > 0 ? 1 : 0);
+      set(seta, 'd', `M${colX(NC - 1) + T + 8} ${cy}H${OX - 6}`);
+      set(seta, 'opacity', 1);
+    }
+    const quadroFinal = () => desenhar(CALCULO + APAGA + BLOCO);
+    quadroFinal();
+    addEventListener('beforeprint', quadroFinal);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const slide = svg.closest('.slide');
+    let inicio = null;
+    requestAnimationFrame(function quadro(agora) {
+      requestAnimationFrame(quadro);
+      if (!slide.classList.contains('active')) { inicio = null; return; }
+      inicio ??= agora;
+      desenhar(((agora - inicio) / 1000 % CICLO) * SPEED - ESPERA);
+    });
+  })();
+  </script>
+  <script>
+  // Slide 2: memory-bound × compute-bound (FlashAttention, seção 2.1). Mesmo hardware nos dois painéis.
+  // À esquerda, pacotes chegam sem parar e cada um ocupa um núcleo por pouco tempo (núcleos ociosos);
+  // à direita, poucos pacotes e todos os núcleos ocupados.
+  // Etapas: (1) memory-bound; (2) compute-bound; (3) estratégias.
+  (() => {
+    const svg = document.getElementById('gargalos-fig');
+    const { add, staged, set } = SVGU;
+    // Um card por tipo de gargalo: título, exemplo, hardware animado e, na etapa 3, a estratégia.
+    const VIAGEM = 0.9, ACENDE = 0.3, NC = 5, NL = 3, CORE = 40, GAP = 14, PAC = 22;
+    const HW = 130, CANAL = 160, CW = 286, DY = 52, CY = 273 + DY;     // HBM, canal, unidades de cálculo; centro do canal
+    const paineis = [
+      { x: 0, s: 1, titulo: 'Limitada pela memória', en: 'memory-bound', ex: 'Softmax, layer norm e ativação', fase: 'Típico do decode',
+        estrategia: 'Movimentar menos dados', intervalo: 0.24, ocupa: false },
+      { x: 700, s: 2, titulo: 'Limitada pelo cálculo', en: 'compute-bound', ex: 'Multiplicação matricial com alta reutilização de dados', fase: 'Típico do prefill',
+        estrategia: 'Aproveitar as unidades de cálculo', intervalo: 1.1, ocupa: true },
+    ];
+    paineis.forEach(p => {
+      const g = add('g', staged(p.s, 0), svg), X = p.x + 42;
+      add('rect', { x: p.x, y: 0, width: 660, height: 600, rx: 22, class: 'card' }, g);
+      add('text', { x: X, y: 63, class: 'titulo', style: p.ocupa ? '--cor-limite:var(--orange)' : '--cor-limite:var(--rose)' }, g, p.titulo);
+      add('text', { x: X + 576, y: 63, class: 'termo' }, g, p.en);
+      add('text', { x: X, y: 109, class: 'ex' }, g, p.ex);
+      add('text', { x: X, y: 147, class: 'fase' }, g, p.fase);
+      // Memória global (HBM/GDDR) com os dados.
+      add('rect', { x: X, y: 178 + DY, width: HW, height: 180, rx: 14, class: 'hbm' }, g);
+      const rm = add('text', { x: X + HW / 2, y: 144 + DY, class: 'rot-hbm' }, g);
+      add('tspan', { x: X + HW / 2 }, rm, 'Memória global');
+      add('tspan', { x: X + HW / 2, dy: 24, class: 'sub-hbm' }, rm, '(HBM/GDDR)');
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+        add('rect', { x: X + 21 + j * 32, y: 238 + DY + i * 32, width: 24, height: 24, rx: 4, class: 'dado' }, g);
+      // Canal (largura de banda) e unidades de cálculo.
+      const rc = add('text', { x: X + HW + CANAL / 2, y: 214 + DY, class: 'rot-canal' }, g);
+      add('tspan', { x: X + HW + CANAL / 2 }, rc, 'largura');
+      add('tspan', { x: X + HW + CANAL / 2, dy: 26 }, rc, 'de banda');
+      add('path', { d: `M${X + HW} ${CY - 21}h${CANAL}M${X + HW} ${CY + 21}h${CANAL}`, class: 'canal' }, g);
+      const cx = X + HW + CANAL;
+      add('rect', { x: cx, y: 158 + DY, width: CW, height: 220, rx: 14, class: 'calc' }, g);
+      add('text', { x: cx + CW / 2, y: 192 + DY, class: 'rot-calc' }, g, 'unidades de cálculo');
+      const x0 = cx + (CW - (NC * CORE + (NC - 1) * GAP)) / 2;
+      p.cores = [];
+      for (let i = 0; i < NL; i++) for (let j = 0; j < NC; j++) {
+        add('rect', { x: x0 + j * (CORE + GAP), y: 212 + DY + i * (CORE + GAP), width: CORE, height: CORE, rx: 6, class: 'core' }, g);
+        p.cores.push(add('rect', { x: x0 + j * (CORE + GAP), y: 212 + DY + i * (CORE + GAP), width: CORE, height: CORE, rx: 6, class: 'core-on', 'fill-opacity': 0 }, g));
+      }
+      p.x0 = X + HW;
+      p.pacotes = [...Array(Math.ceil(VIAGEM / p.intervalo) + 1)].map(() =>
+        add('rect', { y: CY - PAC / 2, width: PAC, height: PAC, rx: 4, class: 'pacote', opacity: 0 }, g));
+      add('path', { d: `M${X} 482h576`, ...staged(3, p.s === 1 ? 0 : 0.3, 'divisa') }, svg);
+      add('text', { x: X, y: 544, ...staged(3, p.s === 1 ? 0 : 0.3, 'estrategia') }, svg, p.estrategia);
+    });
+
+    function desenhar(t) {
+      paineis.forEach(p => {
+        const ultimo = Math.floor(t / p.intervalo);
+        p.pacotes.forEach((el, i) => {
+          const f = (t - (ultimo - i) * p.intervalo) / VIAGEM;
+          const visivel = ultimo - i >= 0 && f >= 0 && f <= 1;
+          set(el, 'x', (p.x0 + 4 + f * (CANAL - PAC - 8)).toFixed(1));
+          set(el, 'opacity', visivel ? Math.min(1, f * 6, (1 - f) * 6).toFixed(2) : 0);
+        });
+        p.cores.forEach((el, i) => {
+          let op = 0.07;
+          if (p.ocupa) op = 0.62 + 0.25 * Math.sin(2 * Math.PI * (t * 0.9 + i * 0.37));
+          else for (let k = Math.floor((t - VIAGEM) / p.intervalo); k >= 0; k--) {
+            const dt = t - (k * p.intervalo + VIAGEM);
+            if (dt > ACENDE) break;
+            if (dt >= 0 && (k * 7) % p.cores.length === i) op = 0.85 * (1 - dt / ACENDE) + 0.07;
+          }
+          set(el, 'fill-opacity', op.toFixed(3));
+        });
+      });
+    }
+    SVGU.animar(svg, desenhar, 4.05);
+  })();
+  </script>
+  <script>
+  // Slide 3: atenção convencional em três kernels (FlashAttention, seção 2.2 e Algoritmo 0, p. 4):
+  // S = QKᵀ/√d, P = softmax(S) e O = PV (escala 1/√d de Vaswani et al., 2017; omitida no Algoritmo 0), com S e P (N × N) escritas e relidas da HBM.
+  // Tabela: uma matriz N × N em FP16 por cabeça = 2N² bytes (1.024 → 2 MiB … 16.384 → 512 MiB).
+  // Etapas: (1) fórmula e HBM com Q, K, V; (2) kernel 1; (3) kernel 2; (4) kernel 3; (5) N × N, tabela e mensagem final.
+  (() => {
+    const svg = document.getElementById('atencao-padrao-fig');
+    const { add, staged, tex, html } = SVGU;
+    const pontaLe = SVGU.seta(svg, 'ap-ponta-le', 'ponta le'), pontaEsc = SVGU.seta(svg, 'ap-ponta-esc', 'ponta esc');
+    const OY = 180, OH = 150, KY = 450, KH = 120, KW = 270;   // objetos na HBM; kernels
+    tex(svg, 0, 0, 920, 70, String.raw`O = \operatorname{softmax}(QK^{\top}/\sqrt{d})\,V`, staged(1, 0, 'tex eq'));
+    add('rect', { x: 0, y: 90, width: 920, height: 260, rx: 18, ...staged(1, 0, 'hbm') }, svg);
+    add('text', { x: 20, y: 124, ...staged(1, 0, 'rot-hbm') }, svg, 'Memória global (HBM/GDDR)');
+
+    const fina = (x, nome, cls, s, d, rotulo) => {
+      const g = add('g', staged(s, d, 'pop-cel'), svg);
+      add('rect', { x, y: OY, width: 24, height: OH, rx: 4, class: 'obj ' + cls }, g);
+      tex(g, x - 10, OY - (rotulo ? 58 : 45), 44, 42, nome, { class: 'tex nome' });
+      if (rotulo) add('text', { x: x + 12, y: OY - 7, class: 'rot-matriz' }, g, rotulo);
+    };
+    const quadrada = (cx, nome, rotulo, s, d) => {
+      const g = add('g', staged(s, d, 'pop-cel'), svg);
+      add('rect', { x: cx - OH / 2, y: OY, width: OH, height: OH, rx: 6, class: 'obj inter' }, g);
+      tex(g, cx - 69, OY + 20, 138, 62, nome, { class: 'tex nome grande' });
+      add('text', { x: cx, y: OY + 88, class: 'rot-matriz' }, g, rotulo);
+      tex(svg, cx - 70, OY + OH - 50, 140, 42, String.raw`N \times N`, staged(5, 0, 'tex dim'));
+      add('rect', { x: cx - OH / 2 - 6, y: OY - 6, width: OH + 12, height: OH + 12, rx: 9, ...staged(5, 0, 'alerta') }, svg);
+    };
+    fina(30, 'Q', 'q', 1, 0.2); fina(80, 'K', 'kv', 1, 0.3); fina(735, 'V', 'kv', 1, 0.4);
+
+    const kernel = (x, n, codigo, s, largura = KW) => {
+      add('rect', { x, y: KY, width: largura, height: KH, rx: 14, ...staged(s, 0, 'kernel') }, svg);
+      add('text', { x: x + largura / 2, y: KY + 36, ...staged(s, 0, 'rot-kernel') }, svg, 'kernel ' + n);
+      tex(svg, x, KY + 50, largura, 56, codigo, staged(s, 0, 'tex kform'));
+    };
+    // Transferência: leitura (azul-turquesa) desce da HBM para o kernel; escrita (laranja) sobe do kernel para a HBM.
+    const transf = (x1, y1, x2, y2, s, d) => {
+      const esc = y1 > y2;
+      return add('path', {
+        d: `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`, pathLength: 1,
+        'marker-end': esc ? pontaEsc : pontaLe, ...staged(s, d, 'flow transf ' + (esc ? 'esc' : 'le')) }, svg);
+    };
+    // Legenda das transferências, à direita da equação, alinhada à borda direita da HBM.
+    [['le', 'leitura', 612], ['esc', 'escrita', 780]].forEach(([k, rotulo, x]) => {
+      add('path', { d: `M${x} 42h44`, 'marker-end': k === 'le' ? pontaLe : pontaEsc, ...staged(2, 0, 'transf ' + k) }, svg);
+      add('text', { x: x + 58, y: 50, ...staged(2, 0, 'rot-transf ' + k) }, svg, rotulo);
+    });
+    const BASE = OY + OH + 6, TOPO = KY - 6;
+
+    kernel(0, 1, String.raw`S = QK^{\top}/\sqrt{d}`, 2);
+    transf(42, BASE, 80, TOPO, 2, 0.2); transf(92, BASE, 130, TOPO, 2, 0.3);
+    transf(230, TOPO, 262, BASE, 2, 0.9); quadrada(297, 'S', '(Scores)', 2, 1.3);
+
+    kernel(310, 2, String.raw`P = \operatorname{softmax}(S)`, 3, 300);
+    transf(340, BASE, 390, TOPO, 3, 0.2);
+    transf(555, TOPO, 585, BASE, 3, 0.9); quadrada(622, 'P', '(Probabilities)', 3, 1.3);
+
+    kernel(650, 3, String.raw`O = PV`, 4);
+    transf(665, BASE, 700, TOPO, 4, 0.2); transf(747, BASE, 780, TOPO, 4, 0.3);
+    transf(890, TOPO, 860, BASE, 4, 0.9); fina(848, 'O', 'o', 4, 1.3, '(Output)');
+
+    // Tamanho de uma matriz N × N em FP16 (2 bytes por elemento), por cabeça.
+    const TX = 974;
+    add('rect', { x: 944, y: 90, width: 416, height: 480, rx: 18, ...staged(5, 0.2, 'card') }, svg);
+    html(svg, TX, 114, 360, 88, '<div class="cab-tab">Matriz $N \\times N$<br><small>FP16 por cabeça</small></div>', staged(5, 0.3));
+    html(svg, TX - 12, 214, 110, 40, '<div class="cab-tokens">$N$ (tokens)</div>', staged(5, 0.3));
+    add('text', { x: TX + 116, y: 240, ...staged(5, 0.3, 'cab-col') }, svg, 'memória');
+    [[1024, 2], [2048, 8], [4096, 32], [8192, 128], [16384, 512]].forEach(([n, mib], i) => {
+      const y = 281 + i * 64, d = 0.5 + 0.25 * i, w = 140 * mib / 512;
+      add('text', { x: TX + 100, y: y + 11, ...staged(5, d, 'num fim') }, svg, n.toLocaleString('pt-BR'));
+      add('rect', { x: TX + 116, y: y - 12, width: w, height: 24, rx: 2, ...staged(5, d, 'barra cresce-x') }, svg);
+      add('text', { x: 1336, y: y + 11, ...staged(5, d + 0.2, 'num fim') }, svg, `${mib} MiB`);
+    });
+    const msg = add('text', { x: 680, y: 628, ...staged(5, 1.8, 'mensagem') }, svg, 'Calculamos ');
+    add('tspan', { class: 'destaque' }, msg, 'duas matrizes enormes');
+    add('tspan', {}, msg, ' que só servem como resultados intermediários.');
+  })();
+  </script>
+  <script>
+  // Slide 4: FlashAttention (Dao et al., 2022, seção 3.1 e Figura 1; FlashAttention-2, Figura 1).
+  // Animação de um kernel fundido: Q, K, V e O em 4 blocos na HBM; o kernel traz Q_i para a memória on-chip e, para
+  // cada j, K_j e V_j; calcula S_ij na memória on-chip, atualiza m_i, ℓ_i e acumula O_i; ao fim da linha, escreve O_i.
+  // Ordem dos laços do FlashAttention-2 (externo em Q), a mesma da capa. S e P nunca vão para a HBM.
+  // Cards: tiling, softmax online, fusão. Resultados: Figura 2 (esq.) do FlashAttention — GPT-2 medium,
+  // A100, N = 1024, d = 64, 16 cabeças, lote 64, forward + backward: 66,6 × 75,2 GFLOPs; 40,3 × 4,4 GB; 41,7 × 7,3 ms.
+  // Etapas: (1) diagrama + tiling; (2) softmax online; (3) fusão (S, P riscadas na HBM); (4) resultados.
+  (() => {
+    const svg = document.getElementById('flash-fig');
+    const { add, staged, tex, html, set } = SVGU;
+    const COL = { q: 70, k: 170, v: 250, o: 545 }, SX = 405;     // colunas: blocos na HBM e na memória on-chip
+    const NB = 4, BW = 44, BH = 21, BG = 4, BY = 48;              // blocos na HBM
+    const SY = 316, SH = 40, SW = 60, OW = 120;                   // memória on-chip: posições dos blocos
+    const ponta = SVGU.seta(svg, 'fa-ponta', 'ponta');
+
+    // HBM com Q, K, V e O em blocos; S e P só como contorno.
+    add('rect', { x: 0, y: 0, width: 760, height: 164, rx: 18, ...staged(1, 0, 'hbm') }, svg);
+    const rm = add('text', { x: 744, y: 124, ...staged(1, 0, 'rot-hbm fim') }, svg);
+    add('tspan', { x: 744 }, rm, 'Memória global');
+    add('tspan', { x: 744, dy: 24, class: 'sub-hbm' }, rm, '(HBM/GDDR)');
+    const blocoHBM = (c, b) => ({ x: COL[c] - BW / 2, y: BY + b * (BH + BG), w: BW, h: BH });
+    const acesos = {};
+    [['q', 'Q'], ['k', 'K'], ['v', 'V'], ['o', 'O']].forEach(([c, nome]) => {
+      const g = add('g', staged(1, 0.1), svg);
+      tex(g, COL[c] - 30, 8, 60, 40, nome, { class: 'tex rot-mat' });
+      acesos[c] = [...Array(NB)].map((_, b) => {
+        const r = blocoHBM(c, b);
+        add('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 4, class: 'blk ' + c }, g);
+        return add('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 4, class: 'blk-on ' + c, 'fill-opacity': 0 }, g);
+      });
+    });
+    const fantasma = add('g', staged(1, 0.2), svg);
+    add('rect', { x: SX - 50, y: BY, width: 100, height: 96, rx: 6, class: 'fantasma' }, fantasma);
+    tex(fantasma, SX - 50, BY + 30, 100, 40, 'S,\\ P', { class: 'tex rot-fantasma' });
+    add('path', { d: `M${SX - 56} ${BY - 6}L${SX + 56} ${BY + 102}M${SX + 56} ${BY - 6}L${SX - 56} ${BY + 102}`, ...staged(3, 0.3, 'risco') }, svg);
+
+    // Kernel fundido com a memória on-chip.
+    add('rect', { x: 0, y: 226, width: 760, height: 190, rx: 18, ...staged(1, 0.2, 'kernel') }, svg);
+    add('text', { x: 740, y: 256, ...staged(1, 0.2, 'rot-kernel fim') }, svg, 'kernel fundido');
+    add('rect', { x: 16, y: 270, width: 728, height: 132, rx: 12, ...staged(1, 0.2, 'sram') }, svg);
+    const memoria = add('text', { x: SX, y: 245, ...staged(1, 0.2, 'rot-sram') }, svg, 'Memória on-chip');
+    add('tspan', { x: SX, dy: 19, class: 'tipos' }, memoria, '(shared memory + registradores)');
+    const g = add('g', staged(1, 0.3), svg);
+    const slot = { q: { x: COL.q - SW / 2, y: SY, w: SW, h: SH }, k: { x: COL.k - SW / 2, y: SY, w: SW, h: SH },
+                   v: { x: COL.v - SW / 2, y: SY, w: SW, h: SH }, o: { x: COL.o - OW / 2, y: SY, w: OW, h: SH } };
+    [['q', 'Q_i'], ['k', 'K_j'], ['v', 'V_j'], ['o', 'O_i']].forEach(([c, nome]) => {
+      const r = slot[c];
+      add('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 6, class: 'slot' }, g);
+      tex(g, COL[c] - 40, SY + SH + 4, 80, 36, nome, { class: 'tex rot-slot' });
+      // Setas entre HBM e memória on-chip: leitura (Q, K, V) desce; escrita (O) sobe.
+      const [y1, y2] = c === 'o' ? [266, 170] : [170, 266];
+      add('path', { d: `M${COL[c]} ${y1}V${y2}`, 'marker-end': ponta, class: 'transf' }, g);
+    });
+    add('rect', { x: SX - 25, y: SY - 5, width: 50, height: 50, rx: 6, class: 'slot' }, g);
+    const tile = add('rect', { x: SX - 25, y: SY - 5, width: 50, height: 50, rx: 6, class: 'tile', 'fill-opacity': 0 }, g);
+    tex(g, SX - 40, SY + SH + 4, 80, 36, 'S_{ij}', { class: 'tex rot-slot' });
+    const acum = add('rect', { x: slot.o.x, y: SY, width: 0, height: SH, rx: 6, class: 'acum' }, g);
+    // Estatísticas do softmax online (etapa 2): pulsam a cada bloco.
+    const gs = add('g', staged(2, 0), svg);
+    // Máximo e soma parciais do softmax (m_i e ℓ_i no algoritmo), descritos em palavras.
+    const pulso = add('rect', { x: 630, y: SY - 12, width: 110, height: 64, rx: 8, class: 'pulso', 'fill-opacity': 0 }, gs);
+    const rs = add('text', { x: 685, y: SY + 14, class: 'rot-stats' }, gs);
+    add('tspan', { x: 685 }, rs, 'máximo');
+    add('tspan', { x: 685, dy: 26 }, rs, 'e soma');
+    const pac = Object.fromEntries(['q', 'k', 'v', 'o'].map(c => [c, add('rect', { rx: 5, class: 'pac ' + c, opacity: 0 }, g)]));
+
+    // Linha do tempo (s, antes da velocidade): por bloco de Q, carrega Q_i, 4 iterações em j, escreve O_i.
+    const CARGA = 0.4, ITER = 0.6, ESCRITA = 0.4, OUT = CARGA + NB * ITER + ESCRITA;
+    const CALCULO = NB * OUT, MANTEM = 1.5, VOLTA = 0.8, CICLO = CALCULO + MANTEM + VOLTA;
+    const lerp = (a, b, f) => { f = Math.min(1, Math.max(0, f)); f = f * f * (3 - 2 * f);
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, w: a.w + (b.w - a.w) * f, h: a.h + (b.h - a.h) * f }; };
+    const poe = (el, r) => { if (!r) return set(el, 'opacity', 0);
+      set(el, 'opacity', 1); set(el, 'x', r.x.toFixed(1)); set(el, 'y', r.y.toFixed(1)); set(el, 'width', r.w.toFixed(1)); set(el, 'height', r.h.toFixed(1)); };
+
+    function desenhar(t) {
+      t %= CICLO;
+      const i = t < CALCULO ? Math.floor(t / OUT) : -1, r = t - i * OUT, r2 = r - CARGA;
+      const j = i >= 0 && r2 >= 0 && r2 < NB * ITER ? Math.floor(r2 / ITER) : -1, u = r2 - j * ITER;
+      const volta = Math.min(1, Math.max(0, (t - CALCULO - MANTEM) / VOLTA));
+      // Blocos acesos na HBM: Q_i e K_j, V_j em uso; O_b já escritos.
+      acesos.q.forEach((el, b) => set(el, 'fill-opacity', b === i ? 0.6 : 0));
+      acesos.k.forEach((el, b) => set(el, 'fill-opacity', b === j ? 0.6 : 0));
+      acesos.v.forEach((el, b) => set(el, 'fill-opacity', b === j ? 0.6 : 0));
+      acesos.o.forEach((el, b) => {
+        const escrito = i < 0 ? 1 : b < i ? 1 : b === i && r >= OUT - 0.05 ? 1 : 0;
+        set(el, 'fill-opacity', (0.8 * escrito * (1 - volta)).toFixed(3));
+      });
+      if (i < 0) { ['q', 'k', 'v', 'o'].forEach(c => poe(pac[c])); set(tile, 'fill-opacity', 0); set(acum, 'width', 0); set(pulso, 'fill-opacity', 0); return; }
+      poe(pac.q, lerp(blocoHBM('q', i), slot.q, r / CARGA));
+      const kv = j >= 0 ? u / 0.25 : 0;
+      poe(pac.k, j >= 0 ? lerp(blocoHBM('k', j), slot.k, kv) : null);
+      poe(pac.v, j >= 0 ? lerp(blocoHBM('v', j), slot.v, kv) : null);
+      const s = j < 0 ? 0 : u < 0.25 ? 0 : u < 0.4 ? 0.95 : 0.95 * Math.max(0, 1 - (u - 0.4) / 0.2);
+      set(tile, 'fill-opacity', s.toFixed(3));
+      set(pulso, 'fill-opacity', j >= 0 && u >= 0.4 ? (0.45 * (1 - (u - 0.4) / 0.2)).toFixed(3) : 0);
+      // O_i acumula na memória on-chip; na escrita, sobe para o bloco O_i da HBM.
+      const feitos = r2 < 0 ? 0 : j < 0 ? NB : j + Math.min(1, Math.max(0, (u - 0.4) / 0.2));
+      const escrevendo = r2 >= NB * ITER;
+      set(acum, 'width', escrevendo ? 0 : (OW * feitos / NB).toFixed(1));
+      poe(pac.o, escrevendo ? lerp(slot.o, blocoHBM('o', i), (r2 - NB * ITER) / ESCRITA) : null);
+    }
+    SVGU.animar(svg, desenhar, OUT + CARGA + 2 * ITER + 0.32);
+
+    // Cards dos três conceitos.
+    const card = (y, cor, titulo, texto, s) => html(svg, 800, y, 560, 124,
+      `<div class="cartao" style="--c:${cor}"><h3>${titulo}</h3><p>${texto}</p></div>`, staged(s, 0.3, 'fo-card'));
+    card(0, '#ff9a3c', 'Tiling (divisão em blocos)', 'Blocos de $Q$, $K$ e $V$ na memória on-chip', 1);
+    card(144, '#2fd1c1', 'Softmax online', 'Calcula a atenção progressivamente, atualizando os resultados anteriores a cada novo bloco.', 2);
+    // Tráfego entre a memória global e o kernel (etapa 3): S e P ficam no chip; só Q, K, V e O atravessam.
+    html(svg, 256, 176, 288, 36, '<div class="nota-trafego"><b>menos tráfego:</b>&nbsp;sem $S$ e $P$</div>', staged(3, 0.6, 'fo-trafego'));
+    card(288, '#a8d65a', 'Fusão de kernels', 'um só kernel: $S$ e $P$ nunca vão para a memória global', 3);
+
+    // Resultados (Figura 2, esquerda, do FlashAttention).
+    html(svg, 0, 418, 1360, 36, `<div class="contexto">
+      <span class="legenda-medidas"><i></i>Convencional<i></i>FlashAttention</span>
+    </div>`, staged(4, 0, 'fo-contexto'));
+    [['Operações (GFLOPs)', 66.6, 75.2, '+13%', 'pior'], ['Tráfego HBM (GB)', 40.3, 4.4, '≈ 9× menos', 'melhor'],
+     ['Tempo (ms)', 41.7, 7.3, '≈ 5,7× mais rápido', 'melhor']].forEach(([nome, a, b, delta, cls], k) => {
+      const x = k * 460, y = 454, d = 0.2 + 0.25 * k, max = Math.max(a, b);
+      add('rect', { x, y, width: 440, height: 152, rx: 16, ...staged(4, d, 'card') }, svg);
+      add('text', { x: x + 22, y: y + 32, ...staged(4, d, 'met-titulo') }, svg, nome);
+      [[a, 'conv'], [b, 'flash']].forEach(([v, c], m) => {
+        const yb = y + 46 + m * 34;
+        add('rect', { x: x + 22, y: yb, width: 305 * v / max, height: 22, rx: 4, ...staged(4, d + 0.15 + 0.1 * m, 'met-barra cresce-x ' + c) }, svg);
+        add('text', { x: x + 414, y: yb + 20, 'text-anchor': 'end', ...staged(4, d + 0.3 + 0.1 * m, 'met-val') }, svg, String(v).replace('.', ','));
+      });
+      add('text', { x: x + 22, y: y + 138, ...staged(4, d + 0.5, 'met-delta ' + cls) }, svg, delta);
+    });
+    // Origem das medidas, discreta, abaixo dos dados.
+    add('text', { x: 0, y: 634, ...staged(4, 0.9, 'fonte-medidas') }, svg, 'GPT-2 medium · A100 · 1.024 tokens');
+  })();
+  </script>
+  <script>
+  // Slide 5: FlashAttention-2 (Dao, 2023), visão geral. Melhorias (seção 3): menos FLOPs fora de matmul,
+  // isto é, fora dos Tensor Cores (3.1); paralelismo também ao longo da sequência, para ocupar mais SMs (3.2);
+  // divisão do trabalho entre warps que reduz comunicação e sincronização via memória compartilhada (3.3).
+  // Resultado: ≈ 2× sobre o FlashAttention nos benchmarks de atenção (resumo e seção 4.1).
+  // Etapas: (1) FlashAttention; (2) FlashAttention-2; (3) resultado e mensagem.
+  (() => {
+    const svg = document.getElementById('flash2-fig');
+    const { add, staged, html } = SVGU;
+    // Mini-ícones (SVG 56 × 56) de cada item.
+    const ICONE = {
+      mover: `<svg viewBox="0 0 56 56"><rect x="2" y="8" width="18" height="40" rx="4" class="i-mem"/><rect x="36" y="8" width="18" height="40" rx="4" class="i-chip"/><path d="M22 28h8" class="i-linha"/><path d="M29 22l7 6-7 6z" class="i-ponta"/></svg>`,
+      matriz: `<svg viewBox="0 0 56 56"><rect x="8" y="8" width="40" height="40" rx="3" class="i-trac"/><path d="M8 21h40M8 35h40M21 8v40M35 8v40" class="i-trac"/><path d="M6 6l44 44M50 6L6 50" class="i-x"/></svg>`,
+      tensor: `<svg viewBox="0 0 56 56"><rect x="12" y="12" width="32" height="32" rx="5" class="i-tc"/><path d="M20 6v6M28 6v6M36 6v6M20 44v6M28 44v6M36 44v6M6 20h6M6 28h6M6 36h6M44 20h6M44 28h6M44 36h6" class="i-pino"/><text x="28" y="34" class="i-rot">TC</text></svg>`,
+      dividir: `<svg viewBox="0 0 56 56">${[0, 1, 2].map(l => [0, 1, 2].map(c => `<rect x="${4 + c * 17}" y="${4 + l * 17}" width="14" height="14" rx="3" class="i-sm"/>`).join('')).join('')}</svg>`,
+      sync: `<svg viewBox="0 0 56 56"><circle cx="12" cy="28" r="10" class="i-grupo"/><circle cx="44" cy="28" r="10" class="i-grupo"/><path d="M23 28h10" class="i-fraco"/></svg>`,
+    };
+    const item = (ic, txt) => `<li><span class="icone">${ICONE[ic]}</span><span>${txt}</span></li>`;
+    const coluna = (x, s, cor, nome, ideia, itens, extra = '') => html(svg, x, 0, 600, 420,
+      `<div class="versao" style="--c:${cor}"><h3>${nome}</h3><div class="ideia">${ideia}</div>${extra}<ul>${itens}</ul></div>`, staged(s, 0, 'fo-card'));
+
+    coluna(0, 1, 'var(--orange)', 'FlashAttention', 'Move menos dados',
+      item('mover', 'Menos movimentação entre a memória global e as unidades de cálculo') +
+      item('matriz', 'Não armazena as matrizes intermediárias completas'));
+    // Evolução: seta entre as duas versões.
+    const ponta = SVGU.seta(svg, 'fa2-ponta', 'ponta');
+    add('path', { d: 'M616 210h112', 'marker-end': ponta, ...staged(2, 0, 'evolucao') }, svg);
+    coluna(760, 2, 'var(--teal)', 'FlashAttention-2', 'Usa melhor a GPU',
+      item('tensor', 'Menos operações fora dos Tensor Cores') +
+      item('dividir', 'Trabalho mais bem distribuído entre as unidades da GPU') +
+      item('sync', 'Menos comunicação e sincronização entre grupos de threads'),
+      '<div class="mantem">✓ mantém as vantagens do FlashAttention</div>');
+
+    // Resultado e mensagem central.
+    html(svg, 0, 448, 1360, 136, `<div class="resultado-fa2"><div class="grande">≈ 2×</div>
+      <div><b>mais rápido que o FlashAttention original</b> nos benchmarks de atenção<small>Os dois calculam a mesma atenção, sem aproximação.</small></div></div>`, staged(3, 0, 'fo-card'));
+    add('text', { x: 0, y: 630, ...staged(3, 0.3, 'fonte-medidas') }, svg, 'Dao et al., 2022 · Dao, 2023');
+  })();
+  </script>
+  <script>
+  // Slide 6: GEMM de baixa precisão (MARLIN, seção 2; QServe, seção 2). Formato WxAy: x bits nos pesos,
+  // y bits nas ativações. Etapas: (1) GEMM e Y = XW; (2) como ler o formato; (3) W16A16 e W4A16.
+  (() => {
+    const svg = document.getElementById('gemm-fig');
+    const { add, staged, html } = SVGU;
+    const cartao = (g, x, y, w, h) => add('rect', { x, y, width: w, height: h, rx: 22, class: 'card' }, g);
+    // (1) GEMM: Y = XW, com X = ativações e W = pesos.
+    const gA = add('g', staged(1, 0), svg);
+    cartao(gA, 0, 0, 600, 270);
+    html(gA, 36, 26, 540, 110, `<div class="def"><span class="sigla-gemm">GEMM</span>
+      <div class="det"><i>General Matrix Multiplication</i></div></div>`, { class: 'fo-def' });
+    [['Y', 150], ['=', 230], ['X', 310, 'ativações', 'a'], ['W', 430, 'pesos', 'w']].forEach(([m, x, rot, cls]) => {
+      html(gA, x - 60, 138, 120, 80, `<div class="eq ${cls || ''}">$${m}$</div>`, { class: 'fo-eq' });
+      if (rot) html(gA, x - 80, 216, 160, 36, `<div class="rot-eq ${cls}">${rot}</div>`, { class: 'fo-rot' });
+    });
+    // (2) Formato de precisão: W + bits dos pesos, A + bits das ativações.
+    const gB = add('g', staged(2, 0), svg);
+    cartao(gB, 640, 0, 720, 270);
+    html(gB, 676, 26, 648, 44, '<div class="tit-card">Formato de precisão</div>', { class: 'fo-tit' });
+    const parte = (cls, letra, rot) =>
+      `<div class="parte ${cls}"><span class="nome">${letra}<span class="slot">bits</span></span><span class="sig">${rot}</span></div>`;
+    html(gB, 640, 84, 720, 170, `<div class="formato">${parte('w', 'W', '<b>pesos</b> (<i>weights</i>)')}${parte('a', 'A', '<b>ativações</b> (<i>activations</i>)')}</div>`, { class: 'fo-formato' });
+    // (3) Os dois formatos usados a seguir.
+    const gC = add('g', staged(3, 0), svg);
+    cartao(gC, 0, 300, 1360, 290);
+    add('path', { d: 'M36 445h1288', class: 'separador' }, gC);
+    const chip = (cls, txt) => `<span class="chip ${cls}">${txt}</span>`;
+    [['16', 'pesos em FP16', 'sem quantização', 0], ['4', 'pesos em INT4', 'só os pesos quantizados', 1]].forEach(([bw, pw, tag, k]) => {
+      const y = 322 + k * 145;
+      html(gC, 36, y, 1288, 100, `<div class="linha-fmt">
+        <span class="nome-fmt"><span class="w">W${bw}</span><span class="a">A16</span></span>
+        ${chip('w', pw)}${chip('a', 'ativações em FP16')}<span class="tag${k ? ' destaque' : ''}">${tag}</span></div>`, staged(3, 0.3 * k, 'fo-linha'));
+    });
+  })();
+  </script>
+  <script>
+  // Slide 7: quantizar não significa acelerar. Tensor Cores (Ampere) não multiplicam INT4 × FP16 (QServe,
+  // seção 3.2/Figura 5b: W4A16 converte INT4 → FP16 no laço principal; MARLIN, seção 2: descompressão nos
+  // registradores). Ingênua: 2 kernels, W FP16 materializada → 0,5 + 2 + 2 = 4,5 B/peso (só W; sem escalas,
+  // X e Y). Fundida: 1 kernel, 0,5 B/peso. Etapas: (1) faixa Tensor Cores; (2) ingênua; (3) fundida;
+  // (4) custo da desquantização.
+  (() => {
+    const svg = document.getElementById('quant-fig');
+    const { add, staged, tex, html } = SVGU;
+    const ponta = SVGU.seta(svg, 'qt-ponta', 'ponta');
+    html(svg, 0, 0, 1360, 64, '<div class="faixa-tc">Tensor Cores (Ampere): <span class="ok">FP16 × FP16 ✓</span><span class="nao">INT4 × FP16 ✗</span>os pesos precisam virar FP16 antes</div>', staged(1, 0, 'fo-faixa'));
+
+    const transf = (g, x1, y1, x2, y2, rot, s, d, [lx, ly] = [(x1 + x2) / 2 + 14, (y1 + y2) / 2 + 8]) => {
+      add('path', { d: `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`, pathLength: 1, 'marker-end': ponta, ...staged(s, d, 'flow transf') }, g);
+      add('text', { x: lx, y: ly, ...staged(s, d + 0.2, 'rot-bytes') }, g, rot);
+    };
+    // Peso na HBM: retângulo com $W$ e o formato embaixo (largura ∝ bytes).
+    const peso = (g, x, w, txt, extra = '') => {
+      add('rect', { x, y: 188, width: w, height: 72, rx: 6, class: 'peso ' + extra }, g);
+      html(g, x, 204, w, 54, '<div class="rot-peso">$W$</div>', { class: 'fo-peso' });
+      add('text', { x: x + w / 2, y: 286, class: 'fmt-peso' }, g, txt);
+    };
+    // Caixa de kernel com rótulo no topo; etapas como chips de cor fixa (laranja = desquantizar,
+    // turquesa = GEMM nos Tensor Cores), alinhados nas duas colunas.
+    const KY = 360, KH = 120;
+    const kernel = (g, x, w, rot) => {
+      add('rect', { x, y: KY, width: w, height: KH, rx: 14, class: 'kernel' }, g);
+      add('text', { x: x + w / 2, y: KY + 26, class: 'rot-kernel' }, g, rot);
+    };
+    const chip = (g, x, cls, txt) => {
+      add('rect', { x, y: KY + 40, width: 240, height: 66, rx: 10, class: 'chip ' + cls }, g);
+      html(g, x, KY + 41, 240, 64, `<div class="txt-chip"><span>${txt}</span></div>`, { class: "fo-chip" });
+    };
+    const DESQ = 'desquantiza', GEMM = 'GEMM nos<br><b>Tensor Cores FP16</b>';
+    [{ x: 0, s: 2, titulo: 'Ingênua: 2 kernels' }, { x: 700, s: 3, titulo: 'Fundida: 1 kernel' }].forEach((p, k) => {
+      const g = add('g', staged(p.s, 0), svg), X = p.x;
+      add('rect', { x: X, y: 84, width: 660, height: 556, rx: 22, class: 'card' }, g);
+      html(g, X + 28, 98, 600, 44, `<div class="tit-card">${p.titulo}</div>`, { class: 'fo-tit' });
+      add('rect', { x: X + 28, y: 152, width: 604, height: 146, rx: 14, class: 'hbm' }, g);
+      add('text', { x: X + 632, y: 128, class: 'rot-hbm' }, g, 'Memória global (HBM/GDDR)');
+      peso(g, X + 60, 64, 'INT4');
+      if (k === 0) {
+        const g2 = add('g', staged(2, 0.3), svg);
+        kernel(g2, X + 28, 290, 'kernel 1');
+        chip(g2, X + 48, 'desq', DESQ);
+        transf(g2, X + 92, 292, X + 120, KY - 4, '0,5 B', 2, 0.5);
+        transf(g2, X + 250, KY - 4, X + 330, 292, '2 B', 2, 0.9, [X + 308, 354]);
+        const g3 = add('g', staged(2, 1.2, 'pop-cel'), svg);
+        peso(g3, X + 296, 256, 'FP16, matriz inteira', 'fp16');
+        add('rect', { x: X + 288, y: 180, width: 272, height: 88, rx: 9, class: 'alerta' }, g3);
+        const g4 = add('g', staged(2, 1.5), svg);
+        kernel(g4, X + 352, 280, 'kernel 2');
+        chip(g4, X + 372, 'tc', GEMM);
+        transf(g4, X + 500, 292, X + 500, KY - 4, '2 B', 2, 1.6);
+        html(svg, X + 28, 500, 604, 130, '<div class="soma ruim"><strong>4,5 B</strong> por peso<small>$0{,}5 + 2 + 2$ bytes de tráfego na memória global</small><small>Referência em FP16: 2 B por peso</small></div>', staged(2, 2.1, 'fo-soma'));
+      } else {
+        add('rect', { x: X + 296, y: 188, width: 256, height: 72, rx: 6, class: 'fantasma' }, g);
+        html(g, X + 296, 206, 256, 40, '<div class="rot-fantasma">sem $W$ FP16</div>', { class: 'fo-peso' });
+        const g2 = add('g', staged(3, 0.3), svg);
+        kernel(g2, X + 28, 604, 'um só kernel');
+        transf(g2, X + 92, 292, X + 132, KY - 4, '0,5 B', 3, 0.5, [X + 150, 336]);
+        const gi = add('g', staged(3, 0.6), svg);
+        chip(gi, X + 48, 'desq', 'desquantiza<br><b>nos registradores</b>');
+        const gj = add('g', staged(3, 0.9), svg);
+        add('path', { d: `M${X + 300} ${KY + 73}h58`, 'marker-end': ponta, class: 'seta-chip' }, gj);
+        chip(gj, X + 372, 'tc', GEMM);
+        html(svg, X + 28, 500, 604, 84, '<div class="soma boa"><strong>0,5 B</strong> por peso<small>4× menos que em FP16 e 9× menos que com dois kernels</small></div>', staged(3, 1.4, 'fo-soma'));
+        html(svg, X + 28, 590, 604, 44, '<div class="custo">Custo: instruções extras para desquantizar.</div>', staged(4, 0, 'fo-custo'));
+      }
+    });
+  })();
+  </script>
+  <script>
+  // Slide 8: MARLIN (Frantar et al., PPoPP 2025), seção 3.4: pesos reorganizados offline, desquantização
+  // por manipulação de bits (dois INT4 → dois FP16 em paralelo; a conversão completa usa mais de uma instrução) e pipeline que sobrepõe carga,
+  // desquantização e cálculo. Resultado (seção 1/Figura 1): ≈ 3,9× sobre FP16 em matrizes grandes na A10,
+  // com lotes de até ≈ 16–32 tokens. Etapas: (1) reorganização; (2) desquantização; (3) pipeline; (4) resultado.
+  (() => {
+    const svg = document.getElementById('marlin-fig');
+    const { add, staged, html } = SVGU;
+    const ponta = SVGU.seta(svg, 'mr-ponta', 'ponta');
+    const COR = ['#9d8cf5', '#ff9a3c', '#2fd1c1', '#f0679a'];
+    const W = 428, H = 440, IY = 168;  // largura e altura dos cards; centro vertical da ilustração
+    const card = (x, s, cor, titulo, texto) => {
+      const g = add('g', staged(s, 0), svg);
+      html(g, x, 0, W, H, `<div class="cartao mr" style="--c:${cor}"><h3>${titulo}</h3><p>${texto}</p></div>`, { class: 'fo-card' });
+      return g;
+    };
+    const cel = (g, x, y, w, h, cor, s, d, txt) => {
+      add('rect', { x, y, width: w, height: h, rx: 5, fill: cor, ...staged(s, d, 'cel') }, g);
+      if (txt) add('text', { x: x + w / 2, y: y + h / 2 + 7, ...staged(s, d, 'txt-cel') }, g, txt);
+    };
+    const seta = (g, x1, x2, y, s, d) => add('path', { d: `M${x1} ${y}H${x2}`, 'marker-end': ponta, ...staged(s, d, 'seta') }, g);
+
+    // (1) Reorganização: blocos misturados → agrupados por cor (ordem de leitura).
+    let X = 0, cx = X + W / 2;
+    let g = card(X, 1, 'var(--violet)', 'Reorganização dos pesos', 'Ordenados offline para facilitar o acesso aos dados.');
+    const MIST = [0, 2, 1, 3, 3, 1, 0, 2, 2, 0, 3, 1, 1, 3, 2, 0], C = 30, G = 5, L = 4 * C + 3 * G;
+    MIST.forEach((c, k) => {
+      cel(g, cx - 40 - L + (k % 4) * (C + G), IY - L / 2 + Math.floor(k / 4) * (C + G), C, C, COR[c], 1, 0.1);
+      cel(g, cx + 40 + (k % 4) * (C + G), IY - L / 2 + Math.floor(k / 4) * (C + G), C, C, COR[Math.floor(k / 4)], 1, 0.7 + 0.05 * k);
+    });
+    seta(g, cx - 28, cx + 26, IY, 1, 0.4);
+
+    // (2) Desquantização: 2 × INT4 → 1 instrução → 2 × FP16.
+    X = 466; cx = X + W / 2;
+    g = card(X, 2, 'var(--orange)', 'Desquantização rápida', 'Instruções especializadas convertem dois pesos de uma vez.');
+    [0, 1].forEach(k => cel(g, cx - 186 + k * 36, IY - 26, 30, 52, COR[0], 2, 0.1));
+    add('text', { x: cx - 153, y: IY + 58, ...staged(2, 0.1, 'rot-ilus') }, g, '2 × INT4');
+    seta(g, cx - 114, cx - 80, IY, 2, 0.3);
+    add('rect', { x: cx - 72, y: IY - 34, width: 144, height: 68, rx: 12, ...staged(2, 0.4, 'instr') }, g);
+    add('text', { x: cx, y: IY - 5, ...staged(2, 0.4, 'txt-instr') }, g, 'Conversão');
+    add('text', { x: cx, y: IY + 21, ...staged(2, 0.4, 'txt-instr') }, g, 'em paralelo');
+    seta(g, cx + 76, cx + 104, IY, 2, 0.6);
+    [0, 1].forEach(k => cel(g, cx + 112 + k * 40, IY - 26, 34, 52, COR[2], 2, 0.8));
+    add('text', { x: cx + 149, y: IY + 58, ...staged(2, 0.8, 'rot-ilus') }, g, '2 × FP16');
+
+    // (3) Pipeline: linhas = etapas, colunas = tempo; o bloco k entra na etapa r no passo k + r.
+    X = 932; cx = X + W / 2;
+    g = card(X, 3, 'var(--teal)', 'Pipeline', 'Carregamento, desquantização e cálculo se sobrepõem.');
+    const LIN = ['carga', 'desq.', 'cálculo'];
+    const PX = X + 120, PW = 48, PG = 6, RH = 40, RG = 10, PY = IY - 18 - (3 * RH + 2 * RG) / 2;
+    add('rect', { x: PX + 2 * (PW + PG) - 5, y: PY - 8, width: PW + 10, height: 3 * RH + 2 * RG + 16, rx: 8, ...staged(3, 1.2, 'agora') }, g);
+    LIN.forEach((nome, r) => {
+      const y = PY + r * (RH + RG);
+      add('text', { x: PX - 14, y: y + 27, ...staged(3, 0.1, 'rot-linha c' + r) }, g, nome);
+      for (let k = 0; k + r < 5; k++)
+        cel(g, PX + (k + r) * (PW + PG), y, PW, RH, COR[k % 4], 3, 0.2 + 0.18 * (k + r), String(k + 1));
+    });
+    add('text', { x: PX + 2.5 * (PW + PG) - PG / 2, y: PY + 3 * RH + 2 * RG + 34, ...staged(3, 1.2, 'rot-ilus') }, g, 'cada número = um tile');
+
+    // (4) Resultado.
+    html(svg, 0, 474, 1360, 150, `<div class="resultado-mr"><div class="grande">≈ 3,9×</div>
+      <div><b>mais rápido que FP16</b> em multiplicações de matrizes grandes<small>NVIDIA A10 · lotes de até ≈ 16–32 tokens</small></div></div>`, staged(4, 0, 'fo-card'));
+  })();
+  </script>
+  <script>
+  // Slide 9: QServe (Lin et al., MLSys 2025). Figura 2(b): Llama-2-7B, A100 — TRT-LLM W8A8 2.104 tokens/s,
+  // Atom W4A4 986. Seção 3.2: em W4A4, as somas parciais são desquantizadas nos CUDA Cores dentro do laço
+  // principal. W4A8KV4 (seção 4). Resumo: 1,2× (Llama-3-8B) a 2,4× (Qwen1.5-72B) sobre o TensorRT-LLM na A100.
+  // Etapas: (1) problema; (2) solução; (3) resultado.
+  (() => {
+    const svg = document.getElementById('qserve-fig');
+    const { html, staged } = SVGU;
+    const barra = (fmt, sis, v, cls) => `<div class="linha-barra ${cls}"><b class="rot">${fmt}</b>
+      <div class="trilho"><span style="width:${(100 * v / 2104).toFixed(1)}%">${sis}</span></div><div class="val">${v.toLocaleString('pt-BR')}</div></div>`;
+    html(svg, 0, 0, 660, 494, `<div class="cartao col-q" style="--c:var(--red)">
+      <h3>Problema <span class="qualificador">Llama-2-7B · A100 · tokens/s</span></h3>
+      ${barra('W8A8', 'TensorRT-LLM', 2104, 'w8a8')}
+      ${barra('W4A4', 'Atom', 986, 'w4a4')}
+      <div class="laco">
+        <span class="no tc">Tensor Cores<br>INT4</span>
+        <svg viewBox="0 0 120 70" class="setas-laco" aria-hidden="true"><path d="M8 24C40 2 80 2 108 24"/><path d="M98 16l10 8-12 4"/><path d="M112 46C80 68 40 68 12 46"/><path d="M22 54l-10-8 12-4"/></svg>
+        <span class="no cuda"><b>CUDA Cores</b><br>desquantizam</span>
+      </div>
+      <p><b>Não é só usar 4 bits:</b> com escalas por grupo, os resultados parciais são desquantizados <b>várias vezes</b> durante a multiplicação.</p>
+    </div>`, staged(1, 0, 'fo-card'));
+    const item = (tag, bits, txt, cor) => `<div class="item-q" style="--c:${cor}"><b>${tag}</b>
+      <div><div class="bits">${'<i></i>'.repeat(bits)}<small>${bits} bits</small></div><span>${txt}</span></div></div>`;
+    html(svg, 700, 0, 660, 494, `<div class="cartao col-q" style="--c:var(--teal)">
+      <h3>Solução: W4A8KV4</h3>
+      ${item('W4', 4, 'pesos: <b>menos bytes</b> lidos', 'var(--violet)')}
+      ${item('A8', 8, 'ativações: GEMM nos <b>Tensor Cores INT8</b>', 'var(--orange)')}
+      ${item('KV4', 4, 'KV cache: <b>decode lê menos</b> memória<em>essencial em contextos longos</em>', 'var(--teal)')}
+    </div>`, staged(2, 0, 'fo-card'));
+    html(svg, 0, 512, 1360, 120, `<div class="resultado-q"><div class="grande">1,2–2,4×</div>
+      <div><div class="cmp"><span class="lado q">QServe <small>W4A8KV4</small></span><span class="vs">vs.</span><span class="lado t">TensorRT-LLM <small>melhor entre FP16, W4A16 e W8A8</small></span></div>
+      <small>mais throughput na A100 · de 1,2× (Llama-3-8B) a 2,4× (Qwen1.5-72B)</small></div></div>`, staged(3, 0, 'fo-card'));
+  })();
+  </script>
+  <script>
+  // Slide 10: por que escrever à mão. Pseudocódigo × decisões do kernel (MARLIN, seção 3).
+  // Etapas: (1) código e decisões; (2) Triton; (3) os quatro artigos; (4) frase final.
+  (() => {
+    const svg = document.getElementById('amao-fig');
+    const { add, staged, html } = SVGU;
+    html(svg, 0, 0, 460, 260, `<div class="cartao codigo" style="--c:var(--muted)"><h3>Operação em pseudocódigo</h3><pre><span class="fp16">W_fp16</span> = dequantize(<span class="int4">W_int4</span>)
+Y = X @ <span class="fp16">W_fp16</span></pre></div>`, staged(1, 0, 'fo-card'));
+    const ponta = SVGU.seta(svg, 'am-ponta', 'ponta');
+    add('path', { d: 'M470 130h34', 'marker-end': ponta, ...staged(1, 0.3, 'seta') }, svg);
+    html(svg, 518, 0, 842, 432, `<div class="cartao implementacao" style="--c:var(--orange)">
+      <h3>Decisões do kernel</h3>
+      <dl class="decisoes">
+        <div><dt>Memória</dt><dd>Layout dos pesos e uso de registradores, SMEM e L2</dd></div>
+        <div><dt>Paralelismo</dt><dd>Divisão entre threads e warps e uso dos Tensor Cores</dd></div>
+        <div><dt>Instruções</dt><dd>Desquantização dos pesos e ordem de execução</dd></div>
+        <div><dt>Pipeline</dt><dd>Sobreposição de carga, desquantização e cálculo</dd></div>
+      </dl></div>`, staged(1, 0.4, 'fo-card'));
+
+    html(svg, 0, 276, 460, 156, `<div class="cartao" style="--c:var(--muted)"><h3>Compilação com Triton</h3><p>O Triton automatiza parte das decisões. Obter um kernel eficiente ainda exige ajustes.</p></div>`, staged(2, 0, 'fo-card'));
+
+    [['FlashAttention', 'Reduz o tráfego com a memória global.', 'var(--orange)'], ['FlashAttention-2', 'Divide o trabalho entre warps.', 'var(--teal)'],
+     ['MARLIN', 'Lê pesos comprimidos e os desquantiza no kernel.', 'var(--violet)'], ['QServe', 'Adapta a quantização ao hardware.', 'var(--rose)']]
+      .forEach(([t, txt, cor], i) => html(svg, i * 345, 448, 325, 128, `<div class="contribuicao" style="--c:${cor}"><h3>${t}</h3><p>${txt}</p></div>`, staged(3, 0.15 * i, 'fo-card')));
+
+    html(svg, 0, 586, 1360, 54, '<div class="frase"><span>O desempenho depende da interação entre <b>algoritmo</b>, <b>implementação</b> e <b>hardware</b>.</span></div>', staged(4, 0, 'fo-frase'));
+  })();
+  </script>
+  <script>
+  (() => {
+    const W = 1600, H = 900, ZOOM_MIN = 0.5, ZOOM_MAX = 2.5, ZOOM_STEP = 0.1;
+    const slides = [...document.querySelectorAll('.slide')];
+    const frame = document.getElementById('stage-frame');
+    const stage = document.getElementById('stage');
+    const panel = document.getElementById('indice');
+    const toggle = document.getElementById('menu-toggle');
+    const list = document.getElementById('index-list');
+    const stepDots = document.getElementById('step-dots');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let current = -1;
+    let step = 0;
+    let zoom = 1;
+
+    const pad = n => String(n).padStart(2, '0');
+    const stepsOf = slide => Number(slide.dataset.steps || 0);
+
+    // Numeração pela ordem dos slides: a capa é a página 01; o total é o número de slides.
+    const total = slides.length;
+    slides.forEach((slide, i) => {
+      const li = document.createElement('li');
+      li.value = i + 1;
+      const a = document.createElement('a');
+      a.href = '#' + slide.id;
+      a.textContent = slide.dataset.title;
+      a.addEventListener('click', () => setMenu(false));
+      li.append(a);
+      list.append(li);
+
+      const counter = document.createElement('span');
+      counter.className = 'counter';
+      counter.textContent = `${pad(i + 1)} / ${pad(total)}`;
+      counter.setAttribute('aria-label', `Página ${i + 1} de ${total}`);
+      slide.append(counter);
+    });
+
+    function fit() {
+      const scale = Math.min(innerWidth / W, innerHeight / H) * zoom;
+      stage.style.transform = `scale(${scale})`;
+      frame.style.width = W * scale + 'px';
+      frame.style.height = H * scale + 'px';
+    }
+
+    function setZoom(value) {
+      zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 10) / 10;
+      fit();
+    }
+
+    // Etapas cumulativas: a classe sN mostra os elementos da etapa N; nowN marca a etapa recém-alcançada.
+    // Sem animação (voltar, movimento reduzido), tudo aparece pronto.
+    function setStep(slide, n, animate) {
+      slide.classList.toggle('instant', !animate);
+      for (let k = 1; k <= stepsOf(slide); k++) {
+        slide.classList.toggle('s' + k, k <= n);
+        slide.classList.toggle('now' + k, animate && k === n);
+      }
+      step = n;
+      stepDots.innerHTML = stepsOf(slide) > 1
+        ? Array.from({ length: stepsOf(slide) }, (_, k) => `<i${k < n ? ' class="on"' : ''}></i>`).join('') : '';
+    }
+
+    // Ao entrar: vídeos reiniciam, zoom volta a 100% e a primeira etapa é animada
+    // (ou o quadro completo, ao voltar de um slide seguinte).
+    function go(index, atEnd = false) {
+      index = Math.min(slides.length - 1, Math.max(0, index));
+      if (index === current) return;
+      if (current >= 0) setZoom(1);
+      current = index;
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.classList.toggle('active', active);
+        slide.setAttribute('aria-hidden', String(!active));
+        slide.querySelectorAll('video').forEach(video => {
+          if (active && !reduceMotion) { video.currentTime = 0; video.play().catch(() => {}); }
+          else video.pause();
+        });
+      });
+      const slide = slides[current];
+      if (atEnd || reduceMotion) setStep(slide, stepsOf(slide), false);
+      else {
+        setStep(slide, 0, false);
+        void slide.getBoundingClientRect();
+        setStep(slide, Math.min(1, stepsOf(slide)), true);
+      }
+      list.querySelectorAll('a').forEach((a, i) => a.toggleAttribute('aria-current', i === current));
+      const hash = '#' + slide.id;
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+    }
+
+    function next() {
+      const slide = slides[current];
+      if (step < stepsOf(slide)) setStep(slide, step + 1, !reduceMotion);
+      else go(current + 1);
+    }
+
+    function prev() {
+      if (step > 1) setStep(slides[current], step - 1, false);
+      else go(current - 1, true);
+    }
+
+    function fromHash() {
+      const i = slides.findIndex(s => '#' + s.id === location.hash);
+      go(i < 0 ? 0 : i);
+    }
+
+    function setMenu(open) {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Fechar índice' : 'Abrir índice');
+      toggle.classList.toggle('open', open);
+    }
+
+    toggle.addEventListener('click', () => setMenu(panel.hidden));
+    document.getElementById('print-pdf').addEventListener('click', () => print());
+    document.getElementById('zoom-in').addEventListener('click', () => setZoom(zoom + ZOOM_STEP));
+    document.getElementById('zoom-out').addEventListener('click', () => setZoom(zoom - ZOOM_STEP));
+    addEventListener('resize', fit);
+    addEventListener('hashchange', fromHash);
+    addEventListener('keydown', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key;
+      if ((key === ' ' || key === 'Enter') && event.target.closest('button, a')) return;
+      if (key === 'Escape') setMenu(false);
+      else if (key === '+' || key === '=') setZoom(zoom + ZOOM_STEP);
+      else if (key === '-') setZoom(zoom - ZOOM_STEP);
+      else if (key === '0') setZoom(1);
+      else if (['ArrowRight', ' ', 'Enter'].includes(key)) next();
+      else if (key === 'ArrowLeft') prev();
+      else if (key === 'PageDown') go(current + 1);
+      else if (key === 'PageUp') go(current - 1, true);
+      else if (key === 'Home') go(0);
+      else if (key === 'End') go(slides.length - 1, true);
+      else return;
+      event.preventDefault();
+    });
+
+    fit();
+    fromHash();
+  })();
+  </script>
+</body>
+</html>

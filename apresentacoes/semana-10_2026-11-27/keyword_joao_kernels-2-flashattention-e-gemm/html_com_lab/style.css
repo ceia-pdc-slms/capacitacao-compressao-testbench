@@ -1,0 +1,533 @@
+/* Paleta "silício": fundo grafite, laranja = computação, turquesa = memória rápida (SRAM) e saída,
+   violeta = dados lidos da memória (K, V, pesos), rosa = memória lenta (HBM), verde-limão = ganho,
+   vermelho só para alertas. */
+:root {
+  color-scheme: dark;
+  font-family: Arial, sans-serif;
+  --bg: #0c0f12;
+  --panel: #161a1f;
+  --ink: #eef0f2;
+  --muted: #b0b9c3;
+  --line: #a3abb526;
+  --orange: #ff9a3c;
+  --teal: #2fd1c1;
+  --violet: #9d8cf5;
+  --rose: #f0679a;
+  --lime: #a8d65a;
+  --red: #ff5a4f;
+  --speed: 1.25;
+  background: var(--bg);
+  color: var(--muted);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); }
+a { color: var(--teal); text-underline-offset: 4px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+
+/* Apresentação: palco 1600 × 900 escalado para caber na janela. */
+.deck { overflow: hidden; height: 100vh; }
+.viewport {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  overflow: auto;
+}
+.stage-frame { position: relative; margin: auto; flex: none; }
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1600px;
+  height: 900px;
+  transform-origin: 0 0;
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  padding: 96px 120px 72px;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .45s ease, visibility 0s .45s;
+}
+.slide.active { opacity: 1; visibility: visible; transition: opacity .45s ease; }
+
+/* Controles fixos: índice à esquerda, etapas, PDF e zoom à direita. */
+.toolbar {
+  position: fixed;
+  z-index: 3;
+  inset: 16px 16px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.toolbar > * { pointer-events: auto; }
+.toolbar-group { display: flex; align-items: center; gap: 8px; }
+@media (max-height: 600px) {
+  .toolbar { inset: 4px 8px auto; }
+  .toolbar .icon-button { width: 32px; height: 32px; }
+  .toolbar-group { gap: 5px; }
+}
+.step-dots { display: flex; gap: 6px; margin-right: 4px; }
+.step-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); transition: background .2s; }
+.step-dots i.on { background: var(--orange); }
+/* Dentro do slide para manter posição e numeração também no PDF. */
+.counter {
+  position: absolute;
+  right: 120px;
+  bottom: 28px;
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.icon-button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #161a1fcc;
+  color: var(--ink);
+  font: 22px/1 Arial, sans-serif;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.icon-button:hover { border-color: var(--teal); background: #2fd1c11a; }
+.burger { display: grid; gap: 4px; width: 18px; }
+.burger span { height: 2px; background: currentColor; border-radius: 2px; transition: transform .25s, opacity .25s; }
+.open .burger span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.open .burger span:nth-child(2) { opacity: 0; }
+.open .burger span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+.index-panel {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(360px, 100vw);
+  padding: 72px 24px 24px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  box-shadow: 12px 0 40px #0008;
+  overflow-y: auto;
+  animation: slide-in .25s ease;
+}
+@keyframes slide-in { from { transform: translateX(-24px); opacity: 0; } }
+.index-title { margin: 0 0 12px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.index-panel ol { margin: 0; padding-left: 32px; display: grid; gap: 4px; }
+.index-panel li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.index-panel ol a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.index-panel ol a:hover { background: #ffffff0d; }
+.index-panel ol a[aria-current] { background: #ff9a3c1f; color: var(--orange); }
+
+/* Capa. */
+.cover { align-items: center; text-align: center; justify-content: center; gap: 0; }
+.kicker {
+  margin: 0 0 20px;
+  color: var(--orange);
+  font-size: 22px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.cover h1 { margin: 0; color: var(--ink); font-size: 84px; line-height: 1.06; letter-spacing: -.02em; }
+.hl { color: var(--orange); }
+.lede { margin: 26px 0 0; font-size: 36px; line-height: 1.4; }
+.lede strong { color: var(--ink); }
+.lede em { color: var(--teal); font-style: normal; }
+.abertura { width: 100%; display: grid; grid-template-columns: 952px 1fr; gap: 44px; align-items: end; text-align: left; }
+.abertura h1 { font-size: 76px; }
+.abertura .lede { border-left: 3px solid var(--teal); padding-left: 26px; margin: 0 0 6px; font-size: 36px; line-height: 1.3; }
+.band { margin: 42px 0 0; width: 1360px; height: 400px; border-top: 1px solid var(--line); }
+.band video, .band img, .band svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.print-only { display: none !important; }
+/* Entrada em sequência dos elementos da capa. */
+.slide.active .kicker, .slide.active h1, .slide.active .lede, .slide.active .band, .slide.active .refs {
+  animation: rise .7s cubic-bezier(.2, .7, .2, 1) both;
+}
+.slide.active h1 { animation-delay: .08s; }
+.slide.active .lede { animation-delay: .2s; }
+.slide.active .band, .slide.active .refs { animation-delay: .32s; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+/* Animação da capa: atenção em blocos (tiling), à maneira do FlashAttention. */
+#capa-blocos .rot div { color: var(--ink); font-size: 34px; }
+#capa-blocos .rot.fim div { text-align: right; }
+#capa-blocos .blk { fill: var(--panel); stroke-width: 2; }
+#capa-blocos .blk.q { stroke: #ff9a3c80; }
+#capa-blocos .blk.kv { stroke: #9d8cf580; }
+#capa-blocos .blk.o { stroke: #2fd1c180; }
+#capa-blocos .fill-q { fill: var(--orange); }
+#capa-blocos .fill-kv { fill: var(--violet); }
+#capa-blocos .fill-o { fill: var(--teal); }
+#capa-blocos .ghost { fill: none; stroke: var(--muted); stroke-opacity: .28; stroke-width: 1.5; stroke-dasharray: 4 5; }
+#capa-blocos .tile { fill: var(--orange); }
+#capa-blocos .guia { stroke: var(--orange); stroke-width: 2; stroke-opacity: .55; stroke-dasharray: 3 5; }
+#capa-blocos .seta { stroke: var(--teal); stroke-width: 2.5; stroke-opacity: .7; fill: none; }
+#capa-blocos .ponta { fill: var(--teal); fill-opacity: .7; }
+
+/* Slides de conteúdo: cabeçalho à esquerda e diagrama abaixo. */
+.slide-head { flex: none; display: block; padding: 0; border: 0; }
+.slide-head .kicker { margin-bottom: 12px; }
+.slide-head h2 { margin: 0; color: var(--ink); font-size: 56px; line-height: 1.1; letter-spacing: -.01em; }
+.diagram { display: block; width: 1360px; height: auto; margin-top: auto; }
+
+/* Etapas: elementos com data-s ficam ocultos até a classe sN do slide. */
+.slide [data-s] {
+  opacity: 0;
+  transition-property: opacity, transform, stroke-dashoffset;
+  transition-duration: calc(.5s / var(--speed));
+  transition-timing-function: cubic-bezier(.2, .7, .2, 1);
+  transition-delay: calc(var(--d, 0) * 1s / var(--speed));
+}
+.slide.s1 [data-s="1"], .slide.s2 [data-s="2"], .slide.s3 [data-s="3"], .slide.s4 [data-s="4"],
+.slide.s5 [data-s="5"], .slide.s6 [data-s="6"], .slide.s7 [data-s="7"], .slide.s8 [data-s="8"] { opacity: 1; transform: none; stroke-dashoffset: 0; }
+.slide.instant :not(.loop), .slide.instant *::before, .slide.instant *::after { transition: none !important; animation: none !important; }
+/* Animações contínuas (.loop) só correm no slide ativo. */
+.slide:not(.active) .loop { animation-play-state: paused !important; }
+
+/* Estados iniciais com especificidade menor que a regra de etapa visível. */
+[data-s].slide-in { transform: translateX(-40px); }
+[data-s].rise { transform: translateY(12px); }
+[data-s].pop { transform: scaleY(.15); transform-box: fill-box; transform-origin: 50% 100%; }
+[data-s].pop-cel { transform: scale(.6); transform-box: fill-box; transform-origin: 50% 50%; }
+[data-s].flow { stroke-dasharray: 1; stroke-dashoffset: 1; }
+[data-s].cresce-x { transform: scaleX(0); transform-box: fill-box; transform-origin: 0 50%; }
+[data-s].sobe { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 100%; }
+
+/* Fórmulas KaTeX dentro dos SVG (foreignObject). */
+.diagram .tex div { color: var(--ink); line-height: 1.2; white-space: nowrap; }
+
+/* Slide 2: memory-bound × compute-bound. */
+#gargalos-fig text { fill: var(--ink); }
+#gargalos-fig .titulo { font: bold 34px Arial, sans-serif; fill: var(--cor-limite); }
+#gargalos-fig .termo { font: 24px Arial, sans-serif; text-anchor: end; fill: var(--muted); }
+#gargalos-fig .ex { font: 24px Arial, sans-serif; fill: var(--muted); }
+#gargalos-fig .fase { font: bold 24px Arial, sans-serif; fill: var(--ink); }
+#gargalos-fig .hbm { fill: #f0679a0f; stroke: var(--rose); stroke-opacity: .7; stroke-width: 2; }
+#gargalos-fig .rot-hbm { font: bold 24px Arial, sans-serif; fill: var(--rose); text-anchor: middle; }
+#gargalos-fig .sub-hbm, #flash-fig .sub-hbm { font-weight: normal; font-size: 20px; }
+#gargalos-fig .dado { fill: var(--rose); fill-opacity: .45; }
+#gargalos-fig .rot-canal { font: 22px Arial, sans-serif; fill: var(--muted); text-anchor: middle; }
+#gargalos-fig .canal { stroke: var(--rose); stroke-opacity: .55; stroke-width: 2.5; fill: none; }
+#gargalos-fig .calc { fill: #ff9a3c0a; stroke: var(--orange); stroke-opacity: .6; stroke-width: 2; }
+#gargalos-fig .rot-calc { font: bold 24px Arial, sans-serif; fill: var(--orange); text-anchor: middle; }
+#gargalos-fig .core { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+#gargalos-fig .core-on { fill: var(--orange); }
+#gargalos-fig .pacote { fill: var(--rose); }
+#gargalos-fig .divisa { stroke: var(--line); stroke-width: 2; }
+#gargalos-fig .estrategia { font: bold 30px Arial, sans-serif; fill: var(--lime); }
+
+
+/* Slide 3: atenção convencional em três kernels. */
+#atencao-padrao-fig text { fill: var(--ink); }
+#atencao-padrao-fig .eq div { padding-top: 5px; font-size: 42px; }
+#atencao-padrao-fig .hbm { fill: #f0679a0d; stroke: var(--rose); stroke-opacity: .7; stroke-width: 2; }
+#atencao-padrao-fig .rot-hbm { font: bold 24px Arial, sans-serif; fill: var(--rose); }
+#atencao-padrao-fig .obj { stroke-width: 2; }
+#atencao-padrao-fig .obj.q { fill: #ff9a3c40; stroke: var(--orange); }
+#atencao-padrao-fig .obj.kv { fill: #9d8cf540; stroke: var(--violet); }
+#atencao-padrao-fig .obj.o { fill: #2fd1c140; stroke: var(--teal); }
+#atencao-padrao-fig .obj.inter { fill: #ff9a3c24; stroke: var(--orange); stroke-opacity: .8; }
+#atencao-padrao-fig .nome div, #atencao-padrao-fig .dim div { font-size: 26px; text-align: center; }
+#atencao-padrao-fig .nome.grande div { font-size: 40px; }
+#atencao-padrao-fig .dim div { font-size: 22px; }
+#atencao-padrao-fig .rot-matriz { font: 21px Arial, sans-serif; text-anchor: middle; }
+#atencao-padrao-fig .alerta { fill: none; stroke: var(--red); stroke-width: 3; stroke-dasharray: 10 7; }
+#atencao-padrao-fig .kernel { fill: var(--panel); stroke: var(--orange); stroke-opacity: .7; stroke-width: 2; }
+#atencao-padrao-fig .rot-kernel { font: 22px Arial, sans-serif; fill: var(--muted); text-anchor: middle; }
+#atencao-padrao-fig .kform div { padding-top: 4px; font-size: 30px; text-align: center; }
+#atencao-padrao-fig .transf { fill: none; stroke-width: 3.5; }
+#atencao-padrao-fig .transf.le { stroke: var(--teal); }
+#atencao-padrao-fig .transf.esc { stroke: var(--orange); }
+#atencao-padrao-fig .ponta.le { fill: var(--teal); }
+#atencao-padrao-fig .ponta.esc { fill: var(--orange); }
+#atencao-padrao-fig .rot-transf { font: bold 24px Arial, sans-serif; }
+#atencao-padrao-fig .rot-transf.le { fill: var(--teal); }
+#atencao-padrao-fig .rot-transf.esc { fill: var(--orange); }
+#atencao-padrao-fig .fim { text-anchor: end; }
+#atencao-padrao-fig .meio { text-anchor: middle; }
+#atencao-padrao-fig .cab-tab { font: bold 28px/1.35 Arial, sans-serif; color: var(--ink); }
+#atencao-padrao-fig .cab-tab .katex, #atencao-padrao-fig .cab-tokens .katex { font-size: 1.05em; }
+#atencao-padrao-fig .cab-col, #atencao-padrao-fig .cab-tokens { font: 22px Arial, sans-serif; fill: var(--muted); }
+#atencao-padrao-fig .cab-tokens { color: var(--muted); text-align: right; }
+#atencao-padrao-fig .num { font: 26px Arial, sans-serif; font-variant-numeric: tabular-nums; }
+#atencao-padrao-fig .cab-tab small { color: var(--muted); font: 24px Arial, sans-serif; }
+#atencao-padrao-fig .mensagem { font: bold 30px Arial, sans-serif; text-anchor: middle; }
+#atencao-padrao-fig .mensagem .destaque { fill: var(--red); }
+#atencao-padrao-fig .barra { fill: var(--rose); fill-opacity: .8; }
+
+/* Cards (HTML em foreignObject): faixa colorida à esquerda (--c), título e texto curto. */
+.diagram rect.card { fill: #13171c; stroke: var(--line); stroke-width: 2; }
+.diagram .fo-card > div { height: 100%; }
+.diagram .cartao { box-sizing: border-box; height: 100%; padding: 14px 22px 14px 26px; border: 2px solid var(--line); border-left: 6px solid var(--c); border-radius: 18px; background: #13171c; color: var(--muted); font: 23px/1.32 Arial, sans-serif; }
+.diagram .cartao h3 { margin: 0 0 6px; color: var(--ink); font-size: 26px; line-height: 1.15; }
+.diagram .cartao p { margin: 0; }
+.diagram .cartao .katex { color: var(--ink); font-size: 1.05em; }
+.diagram .cartao.destaque { border-color: color-mix(in srgb, var(--c) 52%, var(--panel)); border-left-color: var(--c); background: color-mix(in srgb, var(--c) 6%, var(--bg)); }
+.diagram .cartao.resultado { border-color: #a8d65a66; border-left-color: var(--c); background: #151a12; }
+.diagram .cartao .grande { color: var(--lime); font: bold 52px/1 Arial, sans-serif; margin-bottom: 6px; }
+
+/* As três definições compartilham a altura do diagrama de memória. */
+#flash-fig .cartao { display: flex; flex-direction: column; justify-content: center; }
+
+/* Slide 4: FlashAttention. */
+#flash-fig text { fill: var(--ink); }
+#flash-fig .hbm { fill: #f0679a0d; stroke: var(--rose); stroke-opacity: .7; stroke-width: 2; }
+#flash-fig .rot-hbm { font: bold 22px Arial, sans-serif; fill: var(--rose); }
+#flash-fig .fim { text-anchor: end; }
+#flash-fig .rot-mat div { font-size: 30px; text-align: center; }
+#flash-fig .blk { fill: var(--panel); stroke-width: 1.5; }
+#flash-fig .blk.q { stroke: var(--orange); } #flash-fig .blk-on.q, #flash-fig .pac.q { fill: var(--orange); }
+#flash-fig .blk.k, #flash-fig .blk.v { stroke: var(--violet); } #flash-fig .blk-on.k, #flash-fig .blk-on.v, #flash-fig .pac.k, #flash-fig .pac.v { fill: var(--violet); }
+#flash-fig .blk.o { stroke: var(--teal); } #flash-fig .blk-on.o, #flash-fig .pac.o { fill: var(--teal); }
+#flash-fig .pac { fill-opacity: .85; }
+#flash-fig .fantasma { fill: none; stroke: var(--muted); stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 6 6; }
+#flash-fig .rot-fantasma div { font-size: 28px; color: var(--muted); text-align: center; }
+#flash-fig .risco { stroke: var(--red); stroke-width: 4; stroke-linecap: round; fill: none; }
+#flash-fig .kernel { fill: var(--panel); stroke: var(--orange); stroke-opacity: .7; stroke-width: 2; }
+#flash-fig .rot-kernel { font: bold 22px Arial, sans-serif; fill: var(--orange); }
+#flash-fig .sram { fill: #2fd1c108; stroke: var(--teal); stroke-opacity: .6; stroke-width: 2; stroke-dasharray: 8 6; }
+#flash-fig .rot-sram { font: bold 22px Arial, sans-serif; fill: var(--teal); text-anchor: middle; }
+#flash-fig .rot-sram .tipos { font-size: 18px; font-weight: normal; }
+#flash-fig .slot { fill: var(--bg); stroke: var(--muted); stroke-opacity: .45; stroke-width: 1.5; stroke-dasharray: 4 4; }
+#flash-fig .rot-slot div { font-size: 24px; text-align: center; }
+#flash-fig .transf { stroke: var(--rose); stroke-opacity: .55; stroke-width: 2.5; fill: none; }
+#flash-fig .ponta { fill: var(--rose); fill-opacity: .7; }
+#flash-fig .tile { fill: var(--orange); }
+#flash-fig .acum { fill: var(--teal); fill-opacity: .85; }
+#flash-fig .pulso { fill: var(--teal); }
+#flash-fig .nota-trafego { text-align: center; color: var(--rose); font: 20px Arial, sans-serif; white-space: nowrap; }
+#flash-fig .nota-trafego .katex { color: var(--ink); }
+#flash-fig .rot-stats { font: 22px Arial, sans-serif; fill: var(--teal); text-anchor: middle; }
+#flash-fig .fo-contexto div { color: var(--muted); font: 22px Arial, sans-serif; }
+#flash-fig .fo-contexto .katex { color: var(--ink); }
+#flash-fig .met-titulo { font: bold 24px Arial, sans-serif; }
+#flash-fig .contexto, #flash-fig .legenda-medidas { display: flex; align-items: center; }
+#flash-fig .contexto { justify-content: flex-end; }
+#flash-fig .fonte-medidas { font: 20px Arial, sans-serif; fill: var(--muted); fill-opacity: .8; }
+#flash-fig .legenda-medidas { gap: 10px; }
+#flash-fig .legenda-medidas i { width: 24px; height: 10px; border-radius: 2px; background: #78818d; }
+#flash-fig .legenda-medidas i:nth-of-type(2) { background: var(--teal); margin-left: 18px; }
+#flash-fig .met-barra.conv { fill: #6b717c; }
+#flash-fig .met-barra.flash { fill: var(--teal); fill-opacity: .85; }
+#flash-fig .met-val { font: 26px Arial, sans-serif; font-variant-numeric: tabular-nums; }
+#flash-fig .met-delta { font: bold 30px Arial, sans-serif; }
+#flash-fig .met-delta.melhor { fill: var(--lime); }
+#flash-fig .met-delta.pior { fill: var(--orange); }
+
+/* Slide 5: a faixa superior agrupa as escolhas; o resultado tem seu próprio fundo. */
+#flash2-fig .versao { box-sizing: border-box; height: 100%; padding: 22px 30px; border: 2px solid var(--line); border-top: 6px solid var(--c); border-radius: 18px; background: #13171c; color: var(--ink); font: 24px/1.3 Arial, sans-serif; display: flex; flex-direction: column; align-items: flex-start; }
+#flash2-fig .versao h3 { margin: 0; color: var(--c); font-size: 34px; line-height: 1.15; }
+#flash2-fig .versao .ideia { margin: 4px 0 0; color: var(--muted); font-size: 24px; }
+#flash2-fig .versao .mantem { display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: 8px; background: #a8d65a1a; color: var(--lime); font-size: 21px; }
+#flash2-fig .versao ul { list-style: none; margin: 10px 0 0; padding: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+#flash2-fig .versao li { display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: center; }
+#flash2-fig .icone svg { width: 64px; height: 64px; display: block; }
+#flash2-fig .i-mem { fill: #f0679a33; stroke: var(--rose); stroke-width: 2; }
+#flash2-fig .i-chip { fill: #ff9a3c33; stroke: var(--orange); stroke-width: 2; }
+#flash2-fig .i-linha { stroke: var(--rose); stroke-width: 3; fill: none; }
+#flash2-fig .i-ponta { fill: var(--rose); }
+#flash2-fig .i-trac { fill: none; stroke: var(--muted); stroke-opacity: .7; stroke-width: 2; stroke-dasharray: 4 3; }
+#flash2-fig .i-x { stroke: var(--red); stroke-width: 3.5; stroke-linecap: round; }
+#flash2-fig .i-tc { fill: #2fd1c133; stroke: var(--teal); stroke-width: 2; }
+#flash2-fig .i-pino { stroke: var(--teal); stroke-width: 2.5; }
+#flash2-fig .i-rot { font: bold 14px Arial, sans-serif; fill: var(--teal); text-anchor: middle; }
+#flash2-fig .i-sm { fill: var(--teal); fill-opacity: .75; }
+#flash2-fig .i-grupo { fill: #9d8cf533; stroke: var(--violet); stroke-width: 2; }
+#flash2-fig .i-fraco { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 3 4; }
+#flash2-fig .evolucao { stroke: var(--muted); stroke-width: 3; fill: none; }
+#flash2-fig .ponta { fill: var(--muted); }
+#flash2-fig .resultado-fa2 { box-sizing: border-box; height: 100%; display: flex; align-items: center; gap: 30px; padding: 0 34px; border: 2px solid #a8d65a66; border-left: 6px solid var(--lime); border-radius: 18px; background: #151a12; color: var(--muted); font: 26px/1.3 Arial, sans-serif; }
+#flash2-fig .resultado-fa2 .grande { color: var(--lime); font: bold 64px/1 Arial, sans-serif; white-space: nowrap; }
+#flash2-fig .resultado-fa2 b { color: var(--ink); }
+#flash2-fig .resultado-fa2 small { display: block; margin-top: 6px; font-size: 22px; }
+#flash2-fig .fonte-medidas { font: 20px Arial, sans-serif; fill: var(--muted); fill-opacity: .8; }
+
+/* Títulos de cards desenhados em SVG (rect.card + foreignObject). */
+.diagram .tit-card { color: var(--ink); font: bold 28px Arial, sans-serif; white-space: nowrap; }
+.diagram .tit-card .qualificador { color: var(--muted); font-weight: normal; font-size: 24px; }
+.diagram .tit-card .katex { font-size: 1.05em; }
+.diagram .nota { color: var(--muted); font: 22px/1.3 Arial, sans-serif; text-align: center; }
+.diagram .nota.esq { text-align: left; }
+.diagram .nota .katex { color: var(--ink); }
+
+/* Slide 6: GEMM de baixa precisão. */
+#gemm-fig .separador { stroke: var(--line); stroke-width: 2; }
+#gemm-fig .def { color: var(--ink); font: 26px/1.3 Arial, sans-serif; }
+#gemm-fig .def .sigla-gemm { color: var(--ink); font: bold 56px/1.1 Arial, sans-serif; }
+#gemm-fig .def .det { color: var(--muted); }
+#gemm-fig .eq { color: var(--ink); font-size: 56px; text-align: center; }
+#gemm-fig .eq.a, #gemm-fig .rot-eq.a, #gemm-fig .w + .a, #gemm-fig .nome-fmt .a { color: var(--teal); }
+#gemm-fig .eq.w, #gemm-fig .rot-eq.w, #gemm-fig .nome-fmt .w { color: var(--violet); }
+#gemm-fig .rot-eq { font: 24px Arial, sans-serif; text-align: center; }
+#gemm-fig .formato { display: flex; justify-content: center; gap: 16px; height: 100%; }
+#gemm-fig .parte { display: flex; flex-direction: column; align-items: center; min-width: 270px; font-family: Arial, sans-serif; }
+#gemm-fig .parte .nome { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; font: bold 80px/1.1 Arial, sans-serif; padding-bottom: 10px; border-bottom: 5px solid var(--c); color: var(--c); }
+#gemm-fig .parte .slot { padding: 10px 14px; border: 2px dashed var(--c); border-radius: 10px; color: var(--muted); font: 24px/1 Arial, sans-serif; }
+#gemm-fig .parte .sig { margin-top: 16px; color: var(--muted); font-size: 26px; }
+#gemm-fig .parte .sig b { color: var(--ink); }
+#gemm-fig .parte.w { --c: var(--violet); }
+#gemm-fig .parte.a { --c: var(--teal); }
+#gemm-fig .linha-fmt { display: flex; align-items: center; gap: 28px; height: 100px; font: 26px Arial, sans-serif; color: var(--ink); }
+#gemm-fig .nome-fmt { width: 300px; font: bold 64px/1 Arial, sans-serif; }
+#gemm-fig .chip { padding: 10px 20px; border: 2px solid var(--c); border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, transparent); }
+#gemm-fig .chip.w { --c: var(--violet); }
+#gemm-fig .chip.a { --c: var(--teal); }
+#gemm-fig .tag { margin-left: auto; color: var(--muted); }
+#gemm-fig .tag.destaque { color: var(--lime); font-weight: bold; }
+
+/* Slide 7: quantizar não significa acelerar. */
+#quant-fig text { fill: var(--ink); }
+#quant-fig .faixa-tc { display: flex; align-items: center; justify-content: center; gap: 22px; height: 56px; border-radius: 14px; background: var(--panel); border: 2px solid var(--line); color: var(--muted); font: 26px Arial, sans-serif; }
+#quant-fig .faixa-tc span { font-weight: bold; padding: 4px 12px; border-radius: 8px; }
+#quant-fig .faixa-tc .ok { color: var(--lime); background: #a8d65a1a; }
+#quant-fig .faixa-tc .nao { color: var(--red); background: #ff5a4f1a; }
+#quant-fig .hbm { fill: #f0679a0d; stroke: var(--rose); stroke-opacity: .7; stroke-width: 2; }
+#quant-fig .rot-hbm { font: bold 24px Arial, sans-serif; fill: var(--rose); text-anchor: end; }
+#quant-fig .peso { fill: #9d8cf540; stroke: var(--violet); stroke-width: 2; }
+#quant-fig .rot-peso { color: var(--ink); font-size: 34px; text-align: center; line-height: 1.1; }
+#quant-fig .fmt-peso { font: bold 20px Arial, sans-serif; text-anchor: middle; fill: var(--violet); }
+#quant-fig .fantasma { fill: none; stroke: var(--muted); stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 6 6; }
+#quant-fig .rot-fantasma { color: var(--muted); font: 22px Arial, sans-serif; text-align: center; }
+#quant-fig .rot-fantasma .katex { color: var(--ink); }
+#quant-fig .alerta { fill: none; stroke: var(--red); stroke-width: 3; stroke-dasharray: 10 7; }
+#quant-fig .kernel { fill: var(--panel); stroke: var(--orange); stroke-opacity: .7; stroke-width: 2; }
+#quant-fig .rot-kernel { font: 22px Arial, sans-serif; fill: var(--muted); text-anchor: middle; }
+#quant-fig .nome-kernel { font: bold 26px Arial, sans-serif; text-anchor: middle; }
+#quant-fig .transf { fill: none; stroke: var(--rose); stroke-width: 3; }
+#quant-fig .ponta { fill: var(--rose); }
+#quant-fig .rot-bytes { font: 26px KaTeX_Main, serif; fill: var(--rose); }
+#quant-fig .chip { stroke-width: 2; }
+#quant-fig .chip.desq { fill: #ff9a3c1f; stroke: var(--orange); }
+#quant-fig .chip.tc { fill: #2fd1c11f; stroke: var(--teal); }
+#quant-fig .fo-chip div { height: 64px; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink); font: 22px/1.25 Arial, sans-serif; }
+#quant-fig .seta-chip { stroke: var(--muted); stroke-width: 2.5; fill: none; }
+#quant-fig .soma { border-top: 1px solid var(--line); padding-top: 6px; font: 26px Arial, sans-serif; }
+#quant-fig .soma strong { font-size: 42px; letter-spacing: -.02em; }
+#quant-fig .soma small { display: block; margin-top: 6px; color: var(--muted); font: 22px Arial, sans-serif; }
+#quant-fig .soma.ruim { color: var(--red); }
+#quant-fig .soma.boa { color: var(--lime); }
+#quant-fig .soma .katex { font-size: 1.1em; }
+#quant-fig .custo { color: var(--orange); font: bold 24px Arial, sans-serif; }
+
+/* Slide 8: MARLIN, pipeline. */
+
+#marlin-fig text { fill: var(--ink); }
+#marlin-fig .cartao.mr { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 26px; }
+#marlin-fig .cartao.mr h3 { font-size: 28px; margin-bottom: 10px; }
+#marlin-fig .cartao.mr p { font-size: 24px; }
+#marlin-fig .cel { fill-opacity: .8; }
+#marlin-fig .txt-cel { font: bold 20px Arial, sans-serif; text-anchor: middle; fill: var(--bg); }
+#marlin-fig .seta { stroke: var(--muted); stroke-width: 3; fill: none; }
+#marlin-fig .ponta { fill: var(--muted); }
+#marlin-fig .rot-ilus { font: 20px Arial, sans-serif; text-anchor: middle; fill: var(--muted); }
+#marlin-fig .instr { fill: #ff9a3c26; stroke: var(--orange); stroke-width: 2; }
+#marlin-fig .txt-instr { font: bold 20px Arial, sans-serif; text-anchor: middle; fill: var(--orange); }
+#marlin-fig .rot-linha { font: 20px Arial, sans-serif; text-anchor: end; }
+#marlin-fig .rot-linha.c0 { fill: var(--violet); }
+#marlin-fig .rot-linha.c1 { fill: var(--orange); }
+#marlin-fig .rot-linha.c2 { fill: var(--teal); }
+#marlin-fig .agora { fill: #ffffff0d; stroke: var(--ink); stroke-opacity: .6; stroke-width: 2; stroke-dasharray: 6 5; }
+#marlin-fig .resultado-mr { display: flex; align-items: center; gap: 40px; box-sizing: border-box; height: 100%; padding: 0 44px; border: 2px solid #a8d65a66; border-left: 6px solid var(--lime); border-radius: 18px; background: #151a12; color: var(--muted); font: 28px/1.3 Arial, sans-serif; }
+#marlin-fig .resultado-mr .grande { color: var(--lime); font: bold 72px/1 Arial, sans-serif; white-space: nowrap; }
+#marlin-fig .resultado-mr b { color: var(--ink); }
+#marlin-fig .resultado-mr small { display: block; margin-top: 8px; font-size: 24px; }
+
+/* Slide 9: QServe. */
+#qserve-fig .col-q { display: flex; flex-direction: column; gap: 14px; padding: 18px 28px; }
+#qserve-fig .col-q h3 { margin: 0 0 2px; font-size: 28px; }
+#qserve-fig .col-q h3 .qualificador { margin-left: 12px; color: var(--muted); font: 20px Arial, sans-serif; }
+#qserve-fig .col-q b { color: var(--ink); }
+#qserve-fig .linha-barra { display: grid; grid-template-columns: 100px 1fr 80px; align-items: center; gap: 14px; }
+#qserve-fig .linha-barra .rot { font-size: 28px; }
+#qserve-fig .linha-barra.w8a8 .rot { color: var(--teal); }
+#qserve-fig .linha-barra.w4a4 .rot { color: var(--red); }
+#qserve-fig .trilho span { display: flex; align-items: center; box-sizing: border-box; height: 38px; padding-left: 12px; border-radius: 5px; background: color-mix(in srgb, var(--teal) 85%, transparent); color: var(--bg); font: bold 18px Arial, sans-serif; white-space: nowrap; }
+#qserve-fig .w4a4 .trilho span { background: color-mix(in srgb, var(--red) 85%, transparent); }
+#qserve-fig .linha-barra .val { color: var(--ink); font: bold 26px Arial, sans-serif; text-align: right; font-variant-numeric: tabular-nums; }
+#qserve-fig .laco { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; }
+#qserve-fig .laco .no { padding: 8px 16px; border: 2px solid var(--c2); border-radius: 12px; background: color-mix(in srgb, var(--c2) 12%, transparent); color: var(--ink); font: 21px/1.2 Arial, sans-serif; text-align: center; }
+#qserve-fig .laco .tc { --c2: var(--muted); }
+#qserve-fig .laco .cuda { --c2: var(--red); }
+#qserve-fig .setas-laco { width: 90px; height: 50px; fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#qserve-fig .col-q p { margin: 0; font-size: 24px; line-height: 1.35; }
+#qserve-fig .item-q { flex: 1; display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+#qserve-fig .item-q > b { color: var(--c); font: bold 48px Arial, sans-serif; }
+#qserve-fig .item-q span { font-size: 24px; }
+#qserve-fig .item-q em { display: block; margin-top: 4px; color: var(--teal); font: 20px Arial, sans-serif; }
+#qserve-fig .bits { display: flex; align-items: center; gap: 5px; margin-bottom: 10px; }
+#qserve-fig .bits i { width: 22px; height: 26px; border-radius: 4px; background: var(--c); opacity: .8; }
+#qserve-fig .bits small { margin-left: 10px; color: var(--c); font-size: 20px; }
+#qserve-fig .resultado-q { display: flex; align-items: center; gap: 40px; box-sizing: border-box; height: 100%; padding: 0 44px; border: 2px solid #a8d65a66; border-left: 6px solid var(--lime); border-radius: 18px; background: #151a12; color: var(--muted); font: 28px/1.3 Arial, sans-serif; }
+#qserve-fig .resultado-q .grande { color: var(--lime); font: bold 72px/1 Arial, sans-serif; white-space: nowrap; }
+#qserve-fig .resultado-q b { color: var(--ink); }
+#qserve-fig .resultado-q > div > small { display: block; margin-top: 10px; font-size: 22px; }
+#qserve-fig .cmp { display: flex; align-items: baseline; gap: 16px; color: var(--ink); font: bold 28px Arial, sans-serif; white-space: nowrap; }
+#qserve-fig .cmp small { margin-left: 6px; color: var(--muted); font: 20px Arial, sans-serif; }
+#qserve-fig .cmp .q { color: var(--teal); }
+#qserve-fig .cmp .vs { color: var(--muted); font-weight: normal; font-size: 22px; }
+
+/* Slide 10: por que escrever à mão. */
+#amao-fig .codigo { padding-block: 16px; display: grid; grid-template-rows: auto 1fr; }
+#amao-fig pre { align-self: center; margin: 0; color: var(--ink); font: 24px/1.6 "DejaVu Sans Mono", Consolas, Menlo, monospace; }
+#amao-fig pre .int4 { color: var(--violet); }
+#amao-fig pre .fp16 { color: var(--orange); }
+#amao-fig .contribuicao { border-top: 2px solid var(--c); padding: 14px 10px 0 0; font: 23px/1.32 Arial, sans-serif; }
+#amao-fig .contribuicao h3 { margin: 0 0 6px; color: var(--ink); font-size: 26px; }
+#amao-fig .contribuicao p { margin: 0; }
+#amao-fig .seta { stroke: var(--muted); stroke-width: 3; fill: none; }
+#amao-fig .ponta { fill: var(--muted); }
+#amao-fig .implementacao { display: flex; flex-direction: column; padding-block: 16px; font-size: 25px; }
+#amao-fig .decisoes { margin: 4px 0 0; flex: 1; display: grid; }
+#amao-fig .decisoes > div { display: grid; grid-template-columns: 156px 1fr; gap: 16px; align-items: baseline; align-content: center; }
+#amao-fig .decisoes > div + div { border-top: 1px solid var(--line); }
+#amao-fig dt { color: var(--orange); font-weight: bold; }
+#amao-fig dd { margin: 0; color: var(--ink); }
+#amao-fig .cartao b { color: var(--ink); }
+#amao-fig .frase { height: 54px; display: grid; place-items: center; text-align: center; color: var(--muted); font: 28px/1.3 Arial, sans-serif; }
+#amao-fig .frase b { color: var(--lime); }
+
+/* Encerramento, com as referências principais (cada uma com uma figura da obra). */
+.encerramento { text-align: left; align-items: stretch; }
+.encerramento h1 { font-size: 88px; }
+.refs { margin-top: 36px; }
+.refs-titulo { margin: 0 0 18px; color: var(--muted); font-size: 22px; font-weight: normal; letter-spacing: .12em; text-transform: uppercase; }
+.refs-lista { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px 40px; }
+.ref { min-height: 206px; display: grid; grid-template-columns: 212px 1fr; column-gap: 24px; align-content: center; color: var(--muted); text-decoration: none; padding: 14px 0; border-top: 1px solid var(--line); }
+.ref-img { grid-row: span 2; align-self: center; height: 176px; padding: 6px; display: grid; place-items: center; border-radius: 10px; background: #fff; border: 2px solid transparent; transition: border-color .2s; }
+.ref-img img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.ref:hover .ref-img, .ref:focus-visible .ref-img { border-color: var(--orange); }
+.ref-nome { align-self: end; color: var(--ink); font: 23px/1.25 Arial, sans-serif; }
+.ref-nome strong { display: block; font-size: 30px; margin-bottom: 6px; }
+.ref-autor { align-self: start; margin-top: 9px; font-size: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+/* Impressão/PDF: um slide por página 16:9, com o quadro estático no lugar do vídeo. */
+@page { size: 1600px 900px; margin: 0; }
+@media print {
+  *, *::before, *::after { animation: none !important; transition: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toolbar, .index-panel { display: none; }
+  .deck { overflow: visible; height: auto; }
+  .viewport { overflow: visible; }
+  .viewport, .stage-frame, .stage { position: static; transform: none !important; width: auto !important; height: auto !important; }
+  .slide { position: relative; width: 1600px; height: 900px; opacity: 1; visibility: visible; break-after: page; }
+  .slide video { display: none; }
+  .print-only { display: block !important; }
+  .slide [data-s] { opacity: 1 !important; transform: none !important; stroke-dashoffset: 0 !important; }
+}
+
+.abrir-lab {
+  position: absolute; z-index: 1; left: 120px; bottom: 26px;
+  display: inline-flex; align-items: center; gap: 18px;
+  padding: 10px 18px; border: 1px solid #2fd1c180; border-radius: 8px;
+  background: #122521; color: var(--teal); font-size: 23px; text-decoration: none;
+}
+.abrir-lab:hover { background: #193a34; }
+@media print { .abrir-lab { display: none; } }
