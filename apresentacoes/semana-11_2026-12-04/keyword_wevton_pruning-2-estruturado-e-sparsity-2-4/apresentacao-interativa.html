@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pruning estruturado e 2:4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical keyword talk for colleagues, dense but calm, numbers checked against the papers
+   IDEA a weight matrix: green cells are weights that stay, grey are zeros, hatched are removed rows and columns
+   PICTURE the three pruning patterns drawn as matrices on the cover, then the 2:4 compressed format and a speed ladder
+   COLOUR white ground, ink #0b0b10, signal green #00a862 for kept weights, mist #eafaf2 bands; night #07130d
+   TYPE Space Grotesk 500/700 for titles and figures, Inter for text
+   LAYOUT horizontal deck, one slide per screen, two columns on laptop, stacked on phone; notes toggle under each slide */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f2ea);--mut:light-dark(#4b5058,#9db3a6);--g:light-dark(#00a862,#1fc47d);--gd:light-dark(#00774a,#7be0b0);--mist:light-dark(#eafaf2,#0e2a1c);--off:light-dark(#e9ecef,#1a2c22);--line:light-dark(#d6dadf,#21402f);--warn:light-dark(#b4410f,#ff9a5c);--bar:light-dark(#f6f7f8,#0b1d14)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,.fig-n{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.4vw,60px);font-weight:700;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,42px);font-weight:700;text-wrap:balance;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin:0 0 6px}
+p{margin:0 0 12px}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin-bottom:6px}
+a{color:var(--gd)}
+small,.src{font-size:13px;color:var(--mut)}
+.deck{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;height:calc(100% - 56px);scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:clamp(20px,4vw,52px) max(5vw,16px) 28px}
+.in{max-width:1240px;margin:0 auto}
+.kick{font-size:15px;color:var(--gd);font-weight:600;margin-bottom:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.panel{background:var(--mist);border-radius:10px;padding:18px 20px}
+.plain{border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.big{font-family:"Space Grotesk",sans-serif;font-size:clamp(34px,4.4vw,54px);font-weight:700;line-height:1;color:var(--gd);white-space:nowrap}
+.lead{font-size:clamp(17px,1.6vw,20px);max-width:70ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.panel table{font-size:14px}
+.panel th,.panel td{padding:7px 6px}
+.ok{color:var(--gd);font-weight:600}
+.no{color:var(--warn);font-weight:600}
+.m{display:grid;gap:3px;width:100%;max-width:230px;aspect-ratio:1}
+.m i{border-radius:3px;background:var(--off)}
+.m i.k{background:var(--g)}
+.m i.x{background:repeating-linear-gradient(45deg,var(--off) 0 3px,transparent 3px 6px);outline:1px dashed var(--line)}
+.mats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,3vw,40px);margin-top:28px}
+.mats figure{margin:0}
+.mats figcaption{margin-top:10px;font-size:15px}
+.mats b{display:block;font-family:"Space Grotesk",sans-serif;font-size:18px}
+.row8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:6px 0 14px}
+.row8 span,.row4 span{display:block;text-align:center;padding:10px 0;border-radius:4px;font-family:"Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;background:var(--off)}
+.row8 span.k,.row4 span.k{background:var(--g);color:#fff;font-weight:700}
+.row8 span:nth-child(4){margin-right:10px}
+.row4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0 14px}
+.row4.idx span{background:var(--mist);color:var(--gd);font-weight:700}
+.lab{font-size:14px;color:var(--mut)}
+.bars{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.2em;gap:8px 12px;align-items:center}
+.bars .t{font-size:14px;line-height:1.3}
+.bars .tr{height:22px;background:var(--off);border-radius:4px;position:relative;overflow:hidden}
+.bars .b{position:absolute;inset:0 auto 0 0;background:var(--g);border-radius:4px}
+.bars .b.s{background:var(--mut)}
+.bars .b.w{background:var(--warn)}
+.bars .v{font-family:"Space Grotesk",sans-serif;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars .one{grid-column:2;height:0;border-left:2px dashed var(--ink);margin-top:-8px;opacity:.5}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 22px}
+.flow div{background:var(--mist);border-radius:10px;padding:14px;position:relative}
+.flow div b{display:block;font-family:"Space Grotesk",sans-serif;font-size:18px;margin-bottom:4px}
+.flow div:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--gd);font-weight:700;z-index:1}
+.ans{background:var(--g);color:#fff;border-radius:10px;padding:18px 22px;margin-top:18px}
+.ans h3{color:#fff}
+.nt{display:none;margin-top:24px;border-top:2px solid var(--g);padding-top:12px;font-size:15px;color:var(--mut);max-width:90ch}
+.nt::before{content:"Notas para falar";display:block;font-weight:600;color:var(--gd);margin-bottom:4px}
+body.notes .nt{display:block}
+.cover{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.meta{font-size:17px;color:var(--mut);margin-top:14px}
+nav.bar{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 max(3vw,12px);background:var(--bar);border-top:1px solid var(--line)}
+nav.bar button{font:600 15px Inter,sans-serif;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+nav.bar button:hover{border-color:var(--g)}
+nav.bar button:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+nav.bar button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+#cnt{font-family:"Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{position:fixed;left:0;bottom:56px;height:3px;background:var(--g);transition:width .25s}
+@media(prefers-reduced-motion:reduce){.prog{transition:none}}
+.row8.inp input{width:100%;font:600 16px "Space Grotesk",sans-serif;text-align:center;min-height:44px;padding:0 2px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);-moz-appearance:textfield}
+.row8.inp input::-webkit-inner-spin-button{display:none}
+.row8.inp input:focus-visible{outline:3px solid var(--g);outline-offset:1px}
+.row8.inp input:nth-child(4){margin-right:10px}
+button.act{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--g);background:var(--bg);color:var(--gd);cursor:pointer;margin:0 0 14px}
+button.act:hover{background:var(--mist)}
+button.act:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.pg{display:none}
+@page{size:1280px 720px;margin:0}
+@media print{
+:root{color-scheme:light}
+html,body{height:auto;overflow:visible}
+body{font-size:15px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.deck{display:block;height:auto;overflow:visible}
+.slide{width:1280px;height:720px;overflow:hidden;break-after:page;padding:34px 56px 20px;position:relative}
+.slide .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.slide .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.slide .flow{grid-template-columns:repeat(4,minmax(0,1fr))}
+nav.bar,.prog,.noprint,body.notes .nt,.nt{display:none!important}
+h2{font-size:34px;margin-bottom:14px}
+.lead{font-size:17px}
+table{font-size:14px}
+th,td{padding:6px 8px}
+.pg{display:block;position:absolute;right:56px;bottom:14px;font-size:12px;color:var(--mut)}
+}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div::after{display:none}}
+@media(max-width:600px){.mats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mats figcaption{font-size:13px}.mats b{font-size:15px}.bars{grid-template-columns:minmax(0,1fr) 4em}.bars .t{grid-column:1/-1;margin-top:6px}.bars .one{display:none}table{font-size:13px}th,td{padding:6px 4px}.flow{grid-template-columns:minmax(0,1fr)}.hide-s{display:none}}
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+<section class="slide" id="s1"><div class="in cover">
+  <div class="kick">Keyword da semana 11 · PDC Inferência · CEIA/UFG</div>
+  <h1>Pruning 2/2: estruturado e sparsity 2:4</h1>
+  <p class="lead" style="margin-top:14px">Zerar pesos só acelera quando o hardware consegue pular os zeros. Hoje: quais padrões de zeros o hardware aproveita e qual deles serve para as nossas três máquinas.</p>
+  <div class="mats">
+    <figure><div class="m" data-m="un"></div><figcaption><b>Não estruturado</b>zeros em qualquer lugar (semana 8)</figcaption></figure>
+    <figure><div class="m" data-m="24"></div><figcaption><b>2:4</b>2 zeros em cada grupo de 4</figcaption></figure>
+    <figure><div class="m" data-m="st"></div><figcaption><b>Estruturado</b>linhas e colunas inteiras removidas</figcaption></figure>
+  </div>
+  <p class="meta">Wevton Santana · 02/12/2026</p>
+  <aside class="nt">Abrir pela figura: são a mesma matriz 8×8 com metade dos pesos fora. Verde é peso mantido, cinza é zero, hachurado é linha ou coluna que deixou de existir. A pergunta da aula é qual desses três desenhos a GPU consegue transformar em velocidade.</aside>
+</div></section>
+
+<section class="slide" id="s2"><div class="in">
+  <div class="kick">De onde o João parou</div>
+  <h2>50% de zeros não é 2× mais rápido</h2>
+  <div class="two">
+    <div>
+      <ul class="lead">
+        <li>Magnitude, Wanda e SparseGPT escolhem <b>quais</b> pesos zerar, sem retreino.</li>
+        <li>Zeros soltos não aceleram: o hardware continua lendo e multiplicando a matriz inteira.</li>
+        <li>Com 2:4 em Sparse Tensor Cores, o kernel chega a ≈1,6×. No modelo inteiro (LLaMA-7B), 1,24×, porque só parte do tempo está nas multiplicações aceleradas (lei de Amdahl).</li>
+      </ul>
+      <p class="lead"><b>Hoje:</b> o que remover para o hardware de fato ganhar, e quanto isso custa em qualidade.</p>
+    </div>
+    <div class="panel">
+      <div class="lab">Medições citadas na semana 8</div>
+      <div class="bars" style="margin-top:12px" data-bars='[["Pico teórico 2:4",2,""],["Kernel 2:4 medido",1.6,""],["LLaMA-7B 2:4 fim a fim",1.24,""]]'></div>
+      <p class="src" style="margin-top:12px">Fonte: slides do João (semana 8), slide final.</p>
+    </div>
+  </div>
+  <aside class="nt">Não repetir Wanda e SparseGPT: só lembrar que eles decidem quais pesos saem. O gancho é o último slide do João: o 2:4 é o único padrão de zeros soltos que a GPU acelera, e mesmo assim o ganho cai de 2× para 1,24× no modelo inteiro.</aside>
+</div></section>
+
+<section class="slide" id="s3"><div class="in">
+  <div class="kick">O dilema que levou ao 2:4</div>
+  <h2>Grão fino mantém a acurácia; grão grosso dá velocidade</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Padrão</th><th>Acurácia</th><th>Velocidade na GPU</th><th>Exemplo do artigo</th></tr></thead>
+    <tbody>
+      <tr><td><b>Não estruturado</b></td><td class="ok">mantém</td><td class="no">quase nenhuma, às vezes pior</td><td>~13× menos parâmetros sem perda, mas ganho desprezível mesmo com 95% de zeros</td></tr>
+      <tr><td><b>Estruturado</b> (canais, filtros)</td><td class="no">perde em esparsidade alta</td><td class="ok">usa o hardware denso</td><td>ResNet-50 com canais podados: 2× mais rápida, ~1,5% de acurácia perdida</td></tr>
+      <tr><td><b>2:4</b></td><td class="ok">mantém, com retreino</td><td class="ok">até 2× nas multiplicações</td><td>Proposta do artigo, com hardware próprio na Ampere</td></tr>
+    </tbody>
+  </table></div>
+  <p class="lead" style="margin-top:18px">O 2:4 é um meio-termo: os zeros podem ficar em qualquer posição dentro de cada grupo de 4, mas todo grupo tem exatamente a mesma esparsidade.</p>
+  <p class="src">Mishra et al., <i>Accelerating Sparse Deep Neural Networks</i> (NVIDIA, 2021), seções 1 e 2.</p>
+  <aside class="nt">Esta tabela é a seção 2 do Mishra resumida. O ponto: até 2021 ninguém tinha um padrão que mantivesse a acurácia e também acelerasse na GPU. O 2:4 foi desenhado junto com o hardware para resolver isso.</aside>
+</div></section>
+
+<section class="slide" id="s4"><div class="in">
+  <div class="kick">Parte 1 · Sparsity 2:4</div>
+  <h2>O formato: 2 valores e 2 índices de 2 bits por grupo</h2>
+  <div class="two">
+    <div>
+      <div class="lab">Linha de pesos: edite os valores ou sorteie (início: exemplo da Fig. 6 do artigo)</div>
+      <div class="row8 inp" id="w"></div>
+      <button class="act noprint" id="rand" type="button">Sortear pesos</button>
+      <div class="lab">Depois do pruning: os 2 maiores (em valor absoluto) de cada grupo de 4 ficam</div>
+      <div class="row8" id="pr"></div>
+      <div class="lab">Guardado na memória: valores</div>
+      <div class="row4" id="cv"></div>
+      <div class="lab">e índices (posição 0 a 3 dentro do grupo, 2 bits cada)</div>
+      <div class="row4 idx" id="ci"></div>
+      <p id="kept" class="lab" style="margin:0"></p>
+    </div>
+    <div class="panel">
+      <h3>Quanto economiza de verdade</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>Peso</th><th class="n">Denso</th><th class="n">2:4</th><th class="n">Economia</th><th class="n">Equivale a</th></tr></thead>
+        <tbody>
+          <tr><td>FP16</td><td class="n">64 bits</td><td class="n">2×16+2×2 = 36</td><td class="n"><b>~44%</b></td><td class="n">9 bits</td></tr>
+          <tr><td>INT8</td><td class="n">32 bits</td><td class="n">2×8+2×2 = 20</td><td class="n"><b>~38%</b></td><td class="n">5 bits</td></tr>
+          <tr><td>INT4</td><td class="n">16 bits</td><td class="n">2×4+2×2 = 12</td><td class="n"><b>25%</b></td><td class="n">3 bits</td></tr>
+        </tbody>
+      </table></div>
+      <p class="lab" style="margin:8px 0 0">Bits para guardar 4 pesos. "Equivale a" = bits por peso de um modelo denso que ocupa o mesmo espaço.</p>
+      <p style="margin-top:12px">Não é 50%: o índice custa 12,5% (FP16) ou 25% (INT8) a mais por valor guardado. Quanto menos bits por peso, mais o índice pesa. A linha INT4 e a última coluna são contas minhas com a mesma fórmula.</p>
+      <p>No não estruturado, o formato CSR guarda um índice de 16 ou 32 bits por valor, uma sobrecarga de até <b>200%</b>. A matriz "esparsa" pode ficar maior que a densa.</p>
+      <p class="src">Mishra et al. 2021, seção 3.1.</p>
+    </div>
+  </div>
+  <aside class="nt">Mostrar a linha de 8 valores e como ela vira 4 valores e 4 índices. No HTML dá para editar os pesos ou sortear e ver o pruning ao vivo; a última linha mostra quanto da magnitude total sobrou. A conta da tabela é a mais importante: o 2:4 economiza 44% em FP16 e 38% em INT8, não 50%. Isso volta na pergunta final.</aside>
+</div></section>
+
+<section class="slide" id="s5"><div class="in">
+  <div class="kick">Por que o padrão importa para a memória</div>
+  <h2>Zeros soltos desperdiçam a leitura</h2>
+  <div class="three">
+    <div class="plain"><h3>A memória lê em blocos</h3><p>A memória entrega blocos de bytes vizinhos (32 a 128 bytes na GPU). Para usar 1 valor FP16 (2 bytes), o bloco inteiro é lido.</p></div>
+    <div class="plain"><h3>Não estruturado</h3><p>Os <code>x[j]</code> necessários ficam espalhados. Cada bloco lido é pouco aproveitado. No CSR, o kernel primeiro lê o índice e só depois sabe o endereço do valor: duas leituras em sequência.</p></div>
+    <div class="plain"><h3>2:4</h3><p>Todo grupo de 4 tem 2 valores. A posição de cada valor na memória sai de uma conta, sem tabela de índices. As leituras são contínuas e os blocos são aproveitados.</p></div>
+  </div>
+  <p class="src" style="margin-top:16px">Mishra et al. 2021, seção 3.1 ("Efficient memory accesses").</p>
+  <aside class="nt">Slide de apoio, para quem perguntar por que o não estruturado não economiza leitura. Pode ser pulado se o tempo estiver curto.</aside>
+</div></section>
+
+<section class="slide" id="s6"><div class="in">
+  <div class="kick">O hardware</div>
+  <h2>Sparse Tensor Core: metade das multiplicações, até 2×</h2>
+  <div class="two">
+    <div>
+      <ul>
+        <li>Faz <b>matriz esparsa × matriz densa</b>. Só os pesos podem ser esparsos; ativações e resultado são densos.</li>
+        <li>Usa os índices de 2 bits para escolher, na matriz densa, só os valores que encontram um peso não nulo.</li>
+        <li>Existe desde a Ampere (A100, <b>Jetson Orin</b>) e continua na Hopper e na Blackwell (<b>DGX Spark</b>).</li>
+        <li>Dimensões múltiplas de 16 (FP16/BF16) ou 32 (INT8).</li>
+        <li>Na Blackwell, o modo esparso em FP4 usa outro padrão, o <b>4:8 em pares</b>: em cada grupo de 8, ficam 2 dos 4 pares vizinhos.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Pico na A100 (Tabela 1 do artigo)</h3>
+      <div class="scroll"><table>
+        <thead><tr><th>Formato</th><th class="n">Denso</th><th class="n">2:4</th></tr></thead>
+        <tbody>
+          <tr><td>FP16 / BF16</td><td class="n">312 TFLOPS</td><td class="n">624</td></tr>
+          <tr><td>INT8</td><td class="n">624 TOPS</td><td class="n">1248</td></tr>
+          <tr><td>TF32 (vira 1:2)</td><td class="n">156</td><td class="n">312</td></tr>
+          <tr><td>FP32</td><td class="n">19,5</td><td class="n">sem suporte</td></tr>
+        </tbody>
+      </table></div>
+      <p class="src" style="margin-top:10px">Mishra et al. 2021, seção 3.2. Padrão 4:8: Qin, <i>Is 2:4 Sparsity Still Worth It?</i> (2026), seção 6.2, testado numa RTX PRO 6000.</p>
+    </div>
+  </div>
+  <aside class="nt">Os números de pico das fichas técnicas já contam esparsidade. O "1 PFLOP em FP4" do DGX Spark é com esparsidade; sem ela é cerca de metade. O padrão 4:8 em pares foi verificado na RTX PRO 6000 (sm_120). O GB10 do Spark é da mesma família (sm_121), mas não foi testado no artigo.</aside>
+</div></section>
+
+<section class="slide" id="s7"><div class="in">
+  <div class="kick">O ponto central para a nossa pergunta</div>
+  <h2>O 2× só aparece em multiplicação grande, e o decode é pequeno</h2>
+  <div class="two">
+    <div>
+      <p class="lead">Em LLMs, uma das dimensões da multiplicação é <b>N = tamanho da sequência × batch</b>. Para chegar perto de 2×, o artigo do Mishra precisa de N ≈ 10 mil: sequência de 256 com batch 40.</p>
+      <ul>
+        <li><b>Prefill:</b> o prompt inteiro de uma vez, N grande, limitado por conta. O 2:4 ajuda.</li>
+        <li><b>Decode com 1 requisição:</b> 1 token por vez, N = 1. Vira multiplicação matriz × vetor, limitada por <b>banda de memória</b> (semana 7). Pular contas não adianta; só ajuda ler menos bytes.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <div class="lab">Kernels 2:4 existentes, Llama-3.1-8B, A100 (velocidade relativa ao denso)</div>
+      <div class="bars" style="margin-top:12px" data-max="1.6" data-bars='[["Prefill, melhor caso",1.46,""],["Prefill, pior caso",1.31,""],["Decode, melhor caso",0.87,"w"],["Decode, pior caso",0.85,"w"]]'></div>
+      <p style="margin-top:12px"><b>No decode, o 2:4 deixou o modelo mais lento.</b> O SparseDecoding escreveu um kernel próprio para matriz × vetor e chegou a 1,48× no decode.</p>
+      <p class="src">Mishra et al. 2021, seção 3.2 · Wang et al., <i>SparseDecoding</i> (2026), Fig. 1b e seção 3.</p>
+    </div>
+  </div>
+  <aside class="nt">Este é o slide mais importante para a pergunta final. Nós rodamos quase sempre decode com 1 requisição, e nesse regime o Sparse Tensor Core não ajuda: o gargalo é ler os pesos, e o 2:4 só reduz os bytes lidos em 38 a 44%, se o kernel ler o formato comprimido.</aside>
+</div></section>
+
+<section class="slide" id="s8"><div class="in">
+  <div class="kick">O custo em qualidade</div>
+  <h2>2:4 sem retreino não serve; com retreino, a perplexidade engana</h2>
+  <div class="two">
+    <div>
+      <h3>Receita original (Mishra, 2021)</h3>
+      <div class="flow" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div><b>Treinar</b>modelo denso</div>
+        <div><b>Podar</b>2 menores de cada 4</div>
+        <div><b>Retreinar</b>o treino inteiro de novo</div>
+      </div>
+      <p>Para LLMs, repetir o pré-treino é inviável. Daí os métodos sem retreino da semana 8.</p>
+    </div>
+    <div class="panel">
+      <h3>O que mostra o artigo de 2026</h3>
+      <ul>
+        <li><b>Sem retreino</b> (SparseGPT em uma passada): a perplexidade mais que dobra e a acurácia no GSM8K cai para poucos por cento.</li>
+        <li><b>Sparse-Llama</b> (Llama-3.1-8B retreinado com 13B tokens): o GSM8K volta.</li>
+        <li><b>Com 1B tokens de retreino</b>, a perplexidade volta logo, mas o GSM8K para em metade do Sparse-Llama.</li>
+      </ul>
+      <p><b>Perplexidade boa não garante raciocínio recuperado.</b></p>
+      <p class="src">Mishra et al. 2021, seção 4.1 · Qin 2026, seção 6.3.</p>
+    </div>
+  </div>
+  <aside class="nt">Ligação com o João: SparseGPT e Wanda produzem modelos 2:4 sem retreino, mas o artigo de 2026 mostra que isso não basta para raciocínio. Avaliar um modelo podado só por perplexidade engana.</aside>
+</div></section>
+
+<section class="slide" id="s9"><div class="in">
+  <div class="kick">2:4 ou quantizar mais?</div>
+  <h2>Enquanto existe uma precisão menor, quantizar ganha do 2:4</h2>
+  <div class="two">
+    <div>
+      <p class="lead">Contando o índice, 2:4 sobre pesos de 2m bits custa o mesmo que pesos densos de m+1 bits. <b>2:4 em INT8 ocupa o mesmo que INT5</b>, não que INT4.</p>
+      <ul>
+        <li><b>Acima do piso</b> (a menor precisão que o Tensor Core aceita), descer uma precisão é mais preciso e mais rápido que somar 2:4.</li>
+        <li><b>No piso</b> (FP8 na Hopper, NVFP4 na Blackwell), o 2:4 dá 1,3 a 1,7× nas camadas lineares.</li>
+        <li>No FP4 da Blackwell (4:8 em pares): 1,4× mais rápido que NVFP4 denso, mas a qualidade não voltou com 1B tokens de retreino.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>vLLM numa H100, Llama-3.1-8B</h3>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th class="n">Pesos</th><th class="n">Prefill</th><th class="n">Decode b=1</th><th class="n">GSM8K</th></tr></thead>
+        <tbody>
+          <tr><td>BF16 denso</td><td class="n">15,0 GiB</td><td class="n">41,4k</td><td class="n">136</td><td class="n">0,596</td></tr>
+          <tr><td>BF16 2:4</td><td class="n">9,3</td><td class="n">40,7k</td><td class="n no">115</td><td class="n">0,624</td></tr>
+          <tr><td>FP8 denso</td><td class="n">8,5</td><td class="n">58,9k</td><td class="n">198</td><td class="n">0,568</td></tr>
+          <tr><td>FP8 2:4</td><td class="n">6,1</td><td class="n ok">74,6k</td><td class="n ok">234</td><td class="n">0,612</td></tr>
+        </tbody>
+      </table></div>
+      <p class="src" style="margin-top:10px">Tokens/s. 2:4 = Sparse-Llama retreinado. Diferenças de GSM8K não significativas. Qin 2026, Tabela 5.</p>
+    </div>
+  </div>
+  <aside class="nt">O melhor caso publicado para 2:4 em LLM: FP8 com 2:4 dá 27% a mais de prefill e 18% a mais de decode numa H100, e os pesos encolhem 28%. Em BF16, o 2:4 deixou o decode mais lento (136 para 115 tokens/s).</aside>
+</div></section>
+
+<section class="slide" id="s10"><div class="in">
+  <div class="kick">O software</div>
+  <h2>O suporte a 2:4 está sendo removido</h2>
+  <div class="three">
+    <div class="plain"><h3>vLLM e LLM Compressor</h3><p>Removeram o suporte a 2:4 em 2026 porque poucos usuários dependiam dele.</p><p class="src">Qin 2026, introdução.</p></div>
+    <div class="plain"><h3>torchao e exemplos</h3><p>O módulo <code>torchao/sparsity</code> e o exemplo de 2:4 em FP8 do llm-compressor não estão mais nos repositórios.</p><p class="src">Conferido nos repositórios em 02/12/2026.</p></div>
+    <div class="plain"><h3>llama.cpp / Ollama</h3><p>Não encontrei formato 2:4 no GGUF. Os zeros são guardados como números comuns: nem velocidade nem economia de espaço.</p><p class="src">A confirmar no repositório.</p></div>
+  </div>
+  <p class="lead" style="margin-top:20px">O hardware ainda tem Sparse Tensor Cores, mas os runtimes que o time usa não chamam esse hardware.</p>
+  <aside class="nt">O hardware continua lá em todas as gerações, mas o software de uso geral está abandonando o 2:4. Ainda sobram TensorRT, TensorRT-LLM e cuSPARSELt usado diretamente. Ninguém do time usa esse caminho hoje.</aside>
+</div></section>
+
+<section class="slide" id="s11"><div class="in">
+  <div class="kick">Parte 2 · Pruning estruturado</div>
+  <h2>Remover peças inteiras e ficar com um modelo denso menor</h2>
+  <div class="two">
+    <div>
+      <h3>Largura</h3>
+      <ul>
+        <li><b>Cabeças de atenção:</b> importância pela norma da saída de cada cabeça.</li>
+        <li><b>Neurônios do MLP:</b> pela ativação de cada neurônio.</li>
+        <li><b>Canais de embedding:</b> pela saída da LayerNorm.</li>
+      </ul>
+      <p>Só passadas para frente, sem gradiente, em 1024 amostras de calibração.</p>
+      <h3 style="margin-top:14px">Profundidade</h3>
+      <ul>
+        <li>Quanto a perplexidade piora sem a camada, ou</li>
+        <li><b>Block Importance</b> = 1 − similaridade de cosseno entre a entrada e a saída da camada. Camada que quase não muda o vetor importa pouco.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Por que isso acelera em qualquer lugar</h3>
+      <p>O resultado é um modelo <b>denso</b>, só que menor: matrizes de 3072 em vez de 4096, 16 camadas em vez de 32. Não precisa de kernel especial nem de formato novo: qualquer runtime (llama.cpp, vLLM, TensorRT) roda mais rápido, em qualquer hardware.</p>
+      <p>O preço: a qualidade cai mais que no 2:4 logo após o corte, e precisa ser recuperada com <b>destilação</b>.</p>
+      <p class="src">Muralidharan et al., <i>Compact Language Models via Pruning and Knowledge Distillation</i> (Minitron, 2024), seção 2.2.</p>
+    </div>
+  </div>
+  <aside class="nt">A diferença para o 2:4 é que aqui nada fica zerado: as linhas e colunas deixam de existir. As fórmulas exatas estão na seção 2.2 do Minitron; basta dizer que a importância vem das ativações em 1024 amostras.</aside>
+</div></section>
+
+<section class="slide" id="s12"><div class="in">
+  <div class="kick">A receita Minitron</div>
+  <h2>Podar, depois destilar do modelo original</h2>
+  <div class="flow">
+    <div><b>1. Corrigir o professor</b>ajuste fino curto (~100B tokens) do modelo original nos dados que serão usados</div>
+    <div><b>2. Medir importância</b>ativações em 1024 amostras</div>
+    <div><b>3. Podar</b>uma vez só, em largura ou profundidade</div>
+    <div><b>4. Destilar</b>o aluno imita as probabilidades do professor (divergência KL)</div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Resultados (Nemotron-4 15B → 8B e 4B)</h3>
+      <ul>
+        <li>Até <b>40× menos tokens</b> de treino por modelo do que treinar do zero.</li>
+        <li>Menos de 3% dos dados do treino original.</li>
+        <li>Até 16% a mais de MMLU que o mesmo tamanho treinado do zero.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Boas práticas do artigo</h3>
+      <ul>
+        <li>Treinar só o maior modelo e derivar os menores podando e destilando.</li>
+        <li>Medir a importância uma vez; repetir não ajuda.</li>
+        <li>Até 15B, preferir largura a profundidade.</li>
+        <li>Retreinar só com a loss de destilação.</li>
+      </ul>
+      <p class="src">Minitron (2024), resumo e lista de boas práticas · <i>The Minitron Approach</i> (2024), seção 2.</p>
+    </div>
+  </div>
+  <aside class="nt">A correção do professor vem do segundo artigo. A NVIDIA não tinha os dados originais do Llama 3.1, então primeiro ajustou o professor aos dados dela; isso reduziu a loss de validação em mais de 6%. O mapa do time chama esta receita de a mais próxima do nosso objetivo de julho.</aside>
+</div></section>
+
+<section class="slide" id="s13"><div class="in">
+  <div class="kick">Largura ou profundidade?</div>
+  <h2>Largura preserva mais qualidade; profundidade dá mais velocidade</h2>
+  <div class="two">
+    <div>
+      <div class="scroll"><table>
+        <thead><tr><th>Llama 3.1 8B → 4,5B</th><th class="n">Largura</th><th class="n">Profundidade</th></tr></thead>
+        <tbody>
+          <tr><td>O que mudou</td><td class="n">hidden 4096→3072<br>MLP 14336→9216</td><td class="n">32 → 16 camadas</td></tr>
+          <tr><td>MMLU</td><td class="n ok">60,5</td><td class="n">58,7</td></tr>
+          <tr><td>HellaSwag</td><td class="n ok">76,1</td><td class="n">73,2</td></tr>
+          <tr><td>GSM8K</td><td class="n ok">41,2</td><td class="n no">16,8</td></tr>
+          <tr><td>Throughput vs. 8B</td><td class="n">1,8×</td><td class="n ok">2,7×</td></tr>
+        </tbody>
+      </table></div>
+      <p class="src" style="margin-top:10px">Destilação com 94B tokens (o Llama 3.1 8B foi treinado com 15T). Throughput: TensorRT-LLM, FP8, H100. Na seção 6, o artigo cita 1,7× para a versão de largura. <i>The Minitron Approach</i>, Tabelas 1 e 3, seções 4 e 5.3.</p>
+    </div>
+    <div class="panel">
+      <div class="lab">Ganho de velocidade relatado em cada artigo (condições diferentes, comparação indicativa)</div>
+      <div class="bars" style="margin-top:12px" data-max="3" data-one="1" data-bars='[["2:4 BF16, decode b=1, H100",0.85,"w"],["2:4, LLaMA-7B fim a fim",1.24,"s"],["2:4 + FP8, decode b=1, H100",1.18,"s"],["2:4 + FP8, prefill, H100",1.27,"s"],["Estruturado, largura",1.8,""],["Estruturado, profundidade",2.7,""]]'></div>
+      <p class="src" style="margin-top:10px">Linha tracejada = 1× (igual ao denso).</p>
+    </div>
+  </div>
+  <aside class="nt">O gráfico junta números de artigos diferentes, com modelos e GPUs diferentes, então serve para comparar ordens de grandeza. Mesmo assim, o pruning estruturado aparece bem à frente do 2:4. A profundidade é mais rápida, mas o GSM8K cai de 41 para 17: raciocínio é o que mais sofre ao remover camadas.</aside>
+</div></section>
+
+<section class="slide" id="s14"><div class="in">
+  <div class="kick">Quem usa isso hoje</div>
+  <h2>Modelos pequenos recentes nascem de modelos maiores podados</h2>
+  <div class="three">
+    <div class="plain"><h3>Minitron (NVIDIA)</h3><p>Minitron 8B e 4B a partir do Nemotron-4 15B. Llama-3.1-Minitron 4B a partir do Llama 3.1 8B. MN-Minitron 8B a partir do Mistral NeMo 12B.</p></div>
+    <div class="plain"><h3>Ministral 3 (Mistral, 2026)</h3><p>"Cascade Distillation": poda o Mistral Small 3.1, destila, e repete para o tamanho seguinte.</p><ul><li>Camadas: razão entre as normas de entrada e de saída.</li><li>Dimensão oculta: PCA nas ativações.</li><li>MLP: média do valor absoluto da ativação.</li></ul><p class="src">Relatório técnico do Ministral 3, seção 3.1.</p></div>
+    <div class="plain"><h3>Nemotron 3 Nano 4B, base do Lumi</h3><p>Segundo o blog da NVIDIA no Hugging Face, foi comprimido do Nemotron Nano 9B v2 com o Nemotron Elastic (pruning estruturado + destilação).</p><p class="no">O cartão do modelo em PDF diz "treinado do zero". As fontes divergem.</p></div>
+  </div>
+  <aside class="nt">O recado: pruning estruturado com destilação já é a forma padrão de fazer modelos pequenos. Sobre o Lumi, citar as duas fontes e dizer que divergem; não afirmar.</aside>
+</div></section>
+
+<section class="slide" id="s15"><div class="in">
+  <div class="kick">Pergunta final</div>
+  <h2>Em qual máquina o 2:4 daria ganho real, e em qual seria só economia de disco?</h2>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>DGX Spark (GB10, Blackwell)</th><th>Jetson Orin (Ampere)</th><th>Raspberry Pi (CPU ARM)</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sparse Tensor Core</b></td><td class="ok">sim; em FP4 o padrão é 4:8 em pares</td><td class="ok">sim (FP16, INT8)</td><td class="no">não existe</td></tr>
+      <tr><td><b>Pico anunciado</b></td><td>"1 PFLOP FP4" já é o número esparso; medido ~511 TFLOPS denso e ~1 PFLOP esparso</td><td>os 275 TOPS do AGX Orin já contam esparsidade</td><td>—</td></tr>
+      <tr><td><b>Software</b></td><td>vLLM removeu o 2:4; restam TensorRT-LLM e cuSPARSELt</td><td>TensorRT; relatos no fórum da NVIDIA de nenhum ganho de latência</td><td>llama.cpp sem formato 2:4</td></tr>
+      <tr><td><b>Prefill</b></td><td class="ok">ganho real possível</td><td>ganho possível, não confirmado</td><td class="no">nenhum</td></tr>
+      <tr><td><b>Decode, 1 requisição</b></td><td>ganho só com kernel que lê o formato comprimido</td><td>kernels atuais: ~0,85× do denso</td><td class="no">nenhum</td></tr>
+      <tr><td><b>Disco e memória</b></td><td>−28% a −38%, só com formato comprimido</td><td>−38% a −44%, só com formato comprimido</td><td class="no">nem isso: os zeros ficam guardados</td></tr>
+      <tr><td><b>Pruning estruturado</b></td><td class="ok">ganha</td><td class="ok">ganha</td><td class="ok">ganha</td></tr>
+    </tbody>
+  </table></div>
+  <div class="ans">
+    <h3>Resposta</h3>
+    <p style="margin:0">Ganho real com 2:4: só no <b>Spark</b>, e só no prefill, com retreino e fora do nosso stack atual. No <b>Jetson</b>, na prática, economia de memória no máximo. Na <b>Raspberry</b>, nem economia de disco. O que acelera nas três é o <b>pruning estruturado com destilação</b>.</p>
+  </div>
+  <aside class="nt">Números de memória: −28% vem do FP8 na H100 (8,5 para 6,1 GiB); −38% e −44% vêm da conta do Mishra para INT8 e FP16. A medição de ~1 PFLOP esparso no GB10 é de um usuário do fórum da NVIDIA, num microbenchmark de multiplicação de matrizes, não num LLM. Não temos medição própria de 2:4 em nenhuma das três máquinas; isso pode virar experimento.</aside>
+</div></section>
+
+<section class="slide" id="s16"><div class="in">
+  <div class="kick">Fontes</div>
+  <h2>Leituras</h2>
+  <div class="two">
+    <ul>
+      <li>Mishra et al., <i>Accelerating Sparse Deep Neural Networks</i>, NVIDIA, 2021. <a href="https://arxiv.org/abs/2104.08378">arXiv:2104.08378</a></li>
+      <li>Muralidharan et al., <i>Compact Language Models via Pruning and Knowledge Distillation</i> (Minitron), 2024. <a href="https://arxiv.org/abs/2407.14679">arXiv:2407.14679</a></li>
+      <li>Sreenivas et al., <i>LLM Pruning and Distillation in Practice: The Minitron Approach</i>, 2024. <a href="https://arxiv.org/abs/2408.11796">arXiv:2408.11796</a></li>
+      <li>Qin, <i>Is 2:4 Sparsity Still Worth It?</i>, 2026. <a href="https://arxiv.org/abs/2610.28947">arXiv:2610.28947</a></li>
+      <li>Wang et al., <i>SparseDecoding</i>, 2026. <a href="https://arxiv.org/abs/2610.12327">arXiv:2610.12327</a></li>
+      <li><i>Ministral 3</i>, relatório técnico, 2026. <a href="https://arxiv.org/abs/2601.08584">arXiv:2601.08584</a></li>
+    </ul>
+    <ul>
+      <li>João Vitor, <i>Pruning 1/2: não estruturado</i>, semana 8.</li>
+      <li><a href="https://huggingface.co/blog/nvidia/nemotron-3-nano-4b">Blog da NVIDIA no Hugging Face: Nemotron 3 Nano 4B</a> · <a href="https://arxiv.org/abs/2511.16664">Nemotron Elastic, arXiv:2511.16664</a></li>
+      <li><a href="https://docs.nvidia.com/dgx/dgx-spark/hardware.html">DGX Spark: hardware</a> · <a href="https://forums.developer.nvidia.com/t/gb10-really-does-hit-1-pflop-nvfp4-2-4-sparse-measured-with-an-open-source-tool-to-reproduce-it/373618">Fórum: GB10 medido em ~1 PFLOP esparso</a></li>
+      <li><a href="https://forums.developer.nvidia.com/t/stuctured-sparsity-2-4-does-not-improve-inference-performance-on-jetson-orin/263685">Fórum: 2:4 sem ganho no Jetson Orin</a></li>
+    </ul>
+  </div>
+  <p class="src" style="margin-top:16px">Preparado por Wevton Santana para o PDC Inferência, CEIA/UFG. Números conferidos nos PDFs dos artigos.</p>
+  <aside class="nt">Se sobrar tempo, propor ao time um experimento: medir 2:4 vs. denso no Spark com cuSPARSELt, prefill e decode, para ter um número nosso.</aside>
+</div></section>
+
+</main>
+<div class="prog" id="prog"></div>
+<nav class="bar" aria-label="Navegação dos slides">
+  <button id="prev" aria-label="Slide anterior">←</button>
+  <span id="cnt">1 / 16</span>
+  <button id="notes" aria-pressed="false">Notas</button>
+  <button id="next" aria-label="Próximo slide">→</button>
+</nav>
+<script>
+{
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const N = 8;
+  const cell = c => '<i class="' + c + '"></i>';
+  const draw = {
+    un: () => { seed = 11; let h = ''; for (let i = 0; i < N * N; i++) h += cell(rnd() < 0.5 ? 'k' : ''); return h; },
+    '24': () => { seed = 5; let h = ''; for (let r = 0; r < N; r++) for (let g = 0; g < 2; g++) { const a = Math.floor(rnd() * 4); let b = Math.floor(rnd() * 3); if (b >= a) b++; for (let j = 0; j < 4; j++) h += cell(j === a || j === b ? 'k' : ''); } return h; },
+    st: () => { const rows = [1, 4, 6], cols = [2, 5]; let h = ''; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) h += cell(rows.includes(r) || cols.includes(c) ? 'x' : 'k'); return h; }
+  };
+  for (const m of document.querySelectorAll('.m')) { m.style.gridTemplateColumns = 'repeat(' + N + ',minmax(0,1fr))'; m.innerHTML = draw[m.dataset.m](); }
+  for (const r of document.querySelectorAll('[data-r]')) {
+    const k = (r.dataset.k || '').split(',').filter(Boolean).map(Number);
+    r.innerHTML = r.dataset.r.split(',').map((v, i) => '<span class="' + (k.includes(i) ? 'k' : '') + '">' + v.replace('.', ',') + '</span>').join('');
+  }
+  for (const b of document.querySelectorAll('[data-bars]')) {
+    const rows = JSON.parse(b.dataset.bars), max = Number(b.dataset.max || 2);
+    b.innerHTML = rows.map(([t, v, c]) => '<div class="t">' + t + '</div><div class="tr"><div class="b ' + c + '" style="width:' + (v / max * 100).toFixed(1) + '%"></div>' + (b.dataset.one ? '<div style="position:absolute;top:-3px;bottom:-3px;left:' + (100 / max).toFixed(1) + '%;border-left:2px dashed currentColor;opacity:.55"></div>' : '') + '</div><div class="v">' + String(v).replace('.', ',') + '×</div>').join('');
+  }
+  const fmt = v => (Math.round(v * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const wBox = document.getElementById('w');
+  const startW = [1.3, 1.9, 0.2, 1.2, 4.2, 3.5, 7.2, 0.6];
+  wBox.innerHTML = startW.map((v, i) => '<input type="number" step="0.1" id="w' + i + '" aria-label="Peso ' + (i + 1) + '" value="' + v + '">').join('');
+  const wIn = [...wBox.querySelectorAll('input')];
+  const prune = () => {
+    const w = wIn.map(x => Number(x.value) || 0);
+    const keep = [];
+    for (let g = 0; g < 8; g += 4) {
+      const idx = [g, g + 1, g + 2, g + 3].sort((a, b) => Math.abs(w[b]) - Math.abs(w[a]) || a - b).slice(0, 2).sort((a, b) => a - b);
+      keep.push(...idx);
+    }
+    const sp = s => '<span class="' + (s[1] ? 'k' : '') + '">' + s[0] + '</span>';
+    document.getElementById('pr').innerHTML = w.map((v, i) => sp([keep.includes(i) ? fmt(v) : '0', keep.includes(i)])).join('');
+    document.getElementById('cv').innerHTML = keep.map(i => sp([fmt(w[i]), true])).join('');
+    document.getElementById('ci').innerHTML = keep.map(i => '<span>' + (i % 4) + '</span>').join('');
+    const tot = w.reduce((a, v) => a + Math.abs(v), 0), kept = keep.reduce((a, i) => a + Math.abs(w[i]), 0);
+    document.getElementById('kept').textContent = 'Magnitude mantida: ' + fmt(kept) + ' de ' + fmt(tot) + (tot ? ' (' + Math.round(kept / tot * 100) + '%)' : '');
+  };
+  wIn.forEach(x => x.addEventListener('input', prune));
+  document.getElementById('rand').addEventListener('click', () => { wIn.forEach(x => { x.value = (Math.round((Math.random() * 2 - 1) * 90) / 10).toFixed(1); }); prune(); });
+  prune();
+  document.querySelectorAll('.slide').forEach((s, i, all) => s.insertAdjacentHTML('beforeend', '<div class="pg">' + (i + 1) + ' / ' + all.length + '</div>'));
+  const deck = document.getElementById('deck');
+  const S = [...deck.children];
+  const cnt = document.getElementById('cnt');
+  const prog = document.getElementById('prog');
+  const notesBtn = document.getElementById('notes');
+  let cur = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const go = (i, instant) => { i = Math.max(0, Math.min(S.length - 1, i)); deck.scrollTo({ left: S[i].offsetLeft, behavior: instant || reduce ? 'auto' : 'smooth' }); };
+  const show = i => {
+    cur = i; cnt.textContent = (i + 1) + ' / ' + S.length; prog.style.width = ((i + 1) / S.length * 100) + '%';
+    try { history.replaceState(null, '', '#s' + (i + 1)); } catch (e) {}
+  };
+  const slideObs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) show(S.indexOf(e.target)); }, { root: deck, threshold: 0.6 });
+  S.forEach(s => slideObs.observe(s));
+  document.getElementById('prev').addEventListener('click', () => go(cur - 1));
+  document.getElementById('next').addEventListener('click', () => go(cur + 1));
+  const toggleNotes = () => { const on = document.body.classList.toggle('notes'); notesBtn.setAttribute('aria-pressed', on); try { localStorage.setItem('notas', on ? '1' : '0'); } catch (e) {} };
+  notesBtn.addEventListener('click', toggleNotes);
+  try { if (localStorage.getItem('notas') === '1') toggleNotes(); } catch (e) {}
+  addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(S.length - 1);
+    else if (e.key === 'n' || e.key === 'N') toggleNotes();
+  });
+  addEventListener('resize', () => go(cur, true));
+  const m = /^#s(\d+)$/.exec(location.hash);
+  if (m) requestAnimationFrame(() => go(Number(m[1]) - 1, true));
+  show(m ? Math.max(0, Math.min(S.length - 1, Number(m[1]) - 1)) : 0);
+}
+</script>
+</body>
+</html>

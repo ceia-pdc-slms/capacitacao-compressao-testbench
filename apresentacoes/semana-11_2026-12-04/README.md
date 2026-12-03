@@ -5,7 +5,7 @@
 | **Tema** | Hardware pequeno na prática: Jetson, Raspberry, NPU, throttling térmico | Pruning 2/2 — estruturado e sparsity 2:4 |
 | **Quem** | Pedro | Wevton |
 | **Pasta** | `principal_pedro_hardware-pequeno-na-pratica/` | `keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/` |
-| **Material** | — | — |
+| **Material** | — | [Slides (PDF)](keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/pruning-estruturado-e-sparsity-2-4.pdf) · [Apresentação interativa](keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/apresentacao-interativa.html) · [Resumo interativo](keyword_wevton_pruning-2-estruturado-e-sparsity-2-4/resumo-interativo.html) |
 
 ## Perguntas a fechar
 
