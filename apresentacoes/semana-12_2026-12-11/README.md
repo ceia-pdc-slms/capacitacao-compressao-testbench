@@ -5,7 +5,7 @@
 | **Tema** | Benchmarks: o que existe, como validar, como não mentir com número | Compressão 2/2 — destilação |
 | **Quem** | Marcos | Beatriz |
 | **Pasta** | `principal_marcos_benchmarks/` | `keyword_beatriz_compressao-2-destilacao/` |
-| **Material** | — | — |
+| **Material** | — | [Slides (PDF)](keyword_beatriz_compressao-2-destilacao/destilacao.pdf) · [Slides (PPTX)](keyword_beatriz_compressao-2-destilacao/destilacao.pptx) · [Código: destilacao.py](keyword_beatriz_compressao-2-destilacao/destilacao.py) · [Resumo interativo](keyword_beatriz_compressao-2-destilacao/resumo-interativo.html) |
 
 ## Perguntas a fechar
 

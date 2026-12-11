@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Destilação em 5 minutos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../../assets/tokens.css">
+<link rel="stylesheet" href="../../../assets/tema.css">
+<script src="../../../assets/tema.js" defer></script>
+<style>
+/* cores: destilação / aluno = c3 (verde), quantização / professor = c1 (azul), texto = cinza, perda = bad */
+:root { --prof: var(--c1); --aluno: var(--c3); --texto: var(--faint); }
+.layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 56px; }
+.indice { position: sticky; top: 84px; align-self: start; padding-top: 72px; display: flex; flex-direction: column; gap: 2px; font-size: .86rem; }
+.indice a { text-decoration: none; color: var(--faint); padding: 6px 0 6px 14px; border-left: 2px solid var(--line); transition: color .25s, border-color .25s; display: flex; gap: 10px; }
+.indice a span { font: 500 .72rem var(--font-mono); padding-top: 2px; }
+.indice a:hover { color: var(--fg); }
+.indice a.ativo { color: var(--fg); border-left-color: var(--c, var(--fg)); }
+.indice p { margin: 18px 0 0; font-size: .74rem; color: var(--faint); line-height: 1.5; }
+.indice kbd { font: 500 .7rem var(--font-mono); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; }
+
+.hero { padding: 64px 0 8px; }
+.pergunta { margin-top: 28px; display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); max-width: 780px; }
+.pergunta b { font: 500 .7rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--aluno); white-space: nowrap; padding-top: 4px; }
+.pergunta p { margin: 0; font-size: 1.08rem; font-weight: 500; }
+.numeros { margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 980px; }
+.numeros .card { padding: 18px 20px; border-top: 4px solid var(--c); }
+.numeros b { display: block; font: 600 2.3rem/1 var(--font-display); color: var(--c); font-variant-numeric: tabular-nums; }
+.numeros span { display: block; margin-top: 8px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+
+.cap { padding-top: 88px; scroll-margin-top: 60px; }
+.cap-head { display: flex; gap: 18px; align-items: baseline; margin-bottom: 8px; }
+.cap-num { font: 500 .8rem var(--font-mono); color: var(--c, var(--aluno)); padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--c, var(--aluno)) 12%, transparent); flex: none; }
+.cap p.texto { max-width: 72ch; color: var(--muted); font-size: 1.02rem; margin: 12px 0 0; }
+.cap p.texto b { color: var(--fg); font-weight: 600; }
+.palco { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.palco-vis { padding: 28px; border-right: 1px solid var(--line); min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.palco-txt { padding: 28px; display: flex; flex-direction: column; gap: 14px; background: color-mix(in srgb, var(--sunken) 45%, var(--surface)); }
+.palco-txt h3 { font: 600 1.3rem/1.2 var(--font-display); margin: 0; }
+.palco-txt p { margin: 0; color: var(--muted); }
+.palco-txt p b { color: var(--fg); }
+.linha-ctrl { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.rotulo { font: 500 .72rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.nota { font-size: .8rem; color: var(--faint); margin: 0; }
+.simples { margin-top: auto; padding: 14px 16px; border-radius: var(--r); background: color-mix(in srgb, var(--c, var(--aluno)) 10%, transparent); color: var(--fg); font-size: .95rem; }
+.simples b { color: var(--c, var(--aluno)); }
+
+/* 01 · fluxo professor/aluno */
+.fluxo { display: grid; grid-template-columns: 1fr 26px 1.1fr 26px 1fr; gap: 6px; align-items: center; }
+.fluxo .no { border: 1.5px solid var(--line-strong); border-radius: var(--r); padding: 10px 12px; font-size: .84rem; line-height: 1.35; background: var(--surface); }
+.fluxo .no b { display: block; font-size: .9rem; }
+.fluxo .no.p { border-color: var(--prof); } .fluxo .no.p b { color: var(--prof); }
+.fluxo .no.a { border-color: var(--aluno); } .fluxo .no.a b { color: var(--aluno); }
+.fluxo .no.k { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.fluxo .pilha { display: grid; gap: 8px; }
+.fluxo .seta { color: var(--faint); text-align: center; font: 1.1rem var(--font-mono); }
+
+/* 01 · distribuições */
+.dist { display: grid; grid-template-columns: 86px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; align-items: center; font-size: .86rem; }
+.dist .cab { font: 500 .68rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.dist .cab.alvo { color: var(--alvo-c); }
+.dist .cab.al { color: var(--aluno); }
+.pista { position: relative; height: 20px; background: var(--sunken); border-radius: 5px; overflow: hidden; }
+.pista i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; transition: width .35s var(--ease); }
+.pista small { position: absolute; right: 6px; top: 0; line-height: 20px; font: 500 .7rem var(--font-mono); color: var(--fg); }
+.medidor { display: flex; gap: 14px; flex-wrap: wrap; font-size: .84rem; color: var(--muted); }
+.medidor b { font: 500 .95rem var(--font-mono); color: var(--fg); }
+
+/* 02 · resultado 1 */
+.barras-h { display: grid; gap: 12px; }
+.barras-h .lin { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; font-size: .9rem; }
+.barras-h .lin > span { font-weight: 500; }
+.barras-h .pista { height: 30px; overflow: visible; background: transparent; }
+.barras-h .pista::before { content: ""; position: absolute; inset: 0; background: var(--sunken); border-radius: 6px; }
+.barras-h .pista i { border-radius: 6px; transition: width .6s var(--ease); }
+.barras-h .pista small { position: absolute; top: 0; line-height: 30px; right: auto; font-size: .82rem; white-space: nowrap; transition: left .6s var(--ease); }
+.eixo { position: relative; height: 18px; margin-left: 162px; font: .68rem var(--font-mono); color: var(--faint); }
+.eixo span { position: absolute; transform: translateX(-50%); }
+.marco { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--prof); z-index: 1; }
+.marco::after { content: attr(data-r); position: absolute; top: -18px; left: 4px; font: 500 .66rem var(--font-mono); color: var(--prof); white-space: nowrap; }
+.vencedor { font: 500 .7rem var(--font-mono); color: var(--ok); margin-left: 6px; }
+
+/* 03 · bits */
+.bits .lin { grid-template-columns: 150px minmax(0, 1fr); }
+.piso { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed var(--bad); z-index: 0; opacity: .7; }
+.bits .pista small { z-index: 2; padding: 0 4px; background: var(--surface); border-radius: 4px; }
+.bits-wrap { position: relative; }
+.bits-wrap .piso-rot { position: absolute; bottom: -22px; transform: translateX(-50%); font: 500 .7rem var(--font-mono); color: var(--bad); white-space: nowrap; }
+
+/* 04 · o que se perde */
+.cmp .lin { grid-template-columns: 170px minmax(0, 1fr) 84px; }
+.cmp .conc { font: 500 .78rem var(--font-mono); color: var(--muted); text-align: right; }
+.cmp .cab { display: grid; grid-template-columns: 170px minmax(0, 1fr) 84px; gap: 12px; font: 500 .68rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.cmp .cab span:last-child { text-align: right; }
+
+.glossario { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 1000px; }
+.glossario .card { padding: 18px 20px; border-left: 4px solid var(--c); }
+.glossario h4 { margin: 0 0 6px; font: 600 1.15rem var(--font-display); color: var(--c); }
+.glossario p { margin: 0; color: var(--muted); font-size: .93rem; line-height: 1.5; }
+.glossario p b { color: var(--fg); }
+.ppl-escala { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ppl-escala span { font: 500 .74rem var(--font-mono); padding: 4px 8px; border-radius: 6px; background: var(--sunken); color: var(--muted); }
+.ppl-escala span b { color: var(--fg); }
+.legenda { display: grid; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+.legenda div { display: grid; grid-template-columns: 14px 150px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: .86rem; color: var(--muted); }
+.legenda i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); transform: translateY(1px); }
+.legenda b { color: var(--fg); font-weight: 600; }
+.passos-txt { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: p; }
+.passos-txt li { position: relative; padding-left: 34px; color: var(--muted); font-size: .94rem; line-height: 1.5; }
+.passos-txt li::before { counter-increment: p; content: counter(p); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 .78rem var(--font-mono); color: #fff; background: var(--c, var(--accent)); }
+.passos-txt li b { color: var(--fg); }
+.pergunta-graf { margin: 0; font-weight: 600; font-size: .98rem; }
+@media (max-width: 900px) { .glossario { grid-template-columns: 1fr; } .legenda div { grid-template-columns: 14px 1fr; } .legenda div span:last-child { grid-column: 2; } }
+
+/* 05 · resposta */
+.resposta { margin-top: 28px; padding: 26px 30px; border-radius: var(--r-lg); background: var(--fg); color: var(--bg); }
+.resposta h3 { margin: 0; font: 600 clamp(1.6rem, 3vw, 2.2rem)/1.15 var(--font-display); }
+.resposta p { margin: 10px 0 0; opacity: .8; font-size: 1.02rem; max-width: 70ch; }
+.perdas { margin-top: 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.perdas .card { padding: 18px; display: flex; flex-direction: column; gap: 8px; border-top: 4px solid var(--bad); }
+.perdas .ic { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--bad-soft); color: var(--bad); }
+.perdas h4 { margin: 0; font: 600 1.08rem var(--font-display); }
+.perdas p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.pratica { margin-top: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px 20px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); }
+.pratica .etapa { font: 500 .84rem var(--font-mono); padding: 7px 12px; border-radius: 999px; color: #fff; background: var(--c); }
+.pratica .ar { color: var(--faint); }
+.pratica p { margin: 0 0 0 8px; color: var(--muted); font-size: .92rem; flex: 1; min-width: 240px; }
+.material { margin-top: 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.material a { padding: 16px; display: flex; flex-direction: column; gap: 4px; text-decoration: none; }
+.material small { font: 500 .7rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.material b { font-weight: 600; }
+.material a:hover { border-color: var(--line-strong); }
+
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .indice { display: none; } .perdas, .material { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) {
+  .palco { grid-template-columns: 1fr; }
+  .palco-vis { border-right: 0; border-bottom: 1px solid var(--line); }
+  .numeros { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .palco-vis, .palco-txt { padding: 18px; }
+  .fluxo { grid-template-columns: 1fr; } .fluxo .seta { transform: rotate(90deg); }
+  .barras-h .lin, .bits .lin { grid-template-columns: 96px minmax(0, 1fr); font-size: .82rem; }
+  .eixo { margin-left: 108px; }
+  .cmp .lin, .cmp .cab { grid-template-columns: 96px minmax(0, 1fr) 64px; }
+  .perdas, .material { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="appbar"><div class="appbar-in">
+  <a class="marca" href="../../../index.html" aria-label="Início">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" style="fill:var(--accent)"/><g fill="#fff"><rect x="6.5" y="7" width="3.6" height="18" rx="1.3"/><rect x="12" y="10.5" width="3.6" height="14.5" rx="1.3"/><rect x="17.5" y="14" width="3.6" height="11" rx="1.3"/><rect x="23" y="17.5" width="3.6" height="7.5" rx="1.3"/></g></svg>
+    <span><b>Compressão &amp; Testbench</b><small>PDC · SLMs</small></span>
+  </a>
+  <nav class="appnav">
+    <a href="../../../index.html">Laboratórios</a>
+    <a href="destilacao.pdf">Slides (PDF)</a>
+    <button class="tema-btn" data-tema-alternar aria-label="Alternar tema claro/escuro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button>
+  </nav>
+</div></header>
+
+<div class="wrap layout">
+  <nav class="indice" id="indice" aria-label="Partes">
+    <a href="#topo"><span>00</span>A pergunta</a>
+    <a href="#como" style="--c:var(--c3)"><span>01</span>Professor e aluno</a>
+    <a href="#resultado1" style="--c:var(--c3)"><span>02</span>Pouco texto</a>
+    <a href="#por-que" style="--c:var(--c1)"><span>03</span>Por que não quantizar</a>
+    <a href="#perde" style="--c:var(--bad)"><span>04</span>O que se perde</a>
+    <a href="#resposta"><span>05</span>A resposta</a>
+    <p>Use <kbd>→</kbd> e <kbd>←</kbd> para pular de parte em parte.</p>
+  </nav>
+
+  <main>
+    <!-- ===================== 00 ===================== -->
+    <section class="hero cap" id="topo" style="padding-top:64px">
+      <p class="eyebrow">Keyword · semana 12 · Beatriz</p>
+      <h1 class="display">Destilação: o modelo pequeno aprende com um grande</h1>
+      <p class="lede">Um modelo grande mostra o que acha de cada palavra, e um pequeno aprende a imitar. Todos os números daqui saíram de uma destilação que rodei de verdade, com os textos deste repositório.</p>
+      <div class="pergunta"><b>Pergunta da semana</b><p>O que se perde numa destilação que uma quantização preservaria?</p></div>
+      <div class="glossario">
+        <div class="card" style="--c:var(--prof)"><h4>Professor</h4><p>O <b>Qwen2.5-0.5B</b>: um modelo pronto, com 494 milhões de parâmetros. Não muda durante a destilação; só responde.</p></div>
+        <div class="card" style="--c:var(--aluno)"><h4>Aluno</h4><p>Um <b>mini-GPT que criei do zero</b>: 4 camadas, 2,5 milhões de parâmetros, <b>195× menor</b> que o professor. É ele quem aprende.</p></div>
+        <div class="card" style="--c:var(--c4)"><h4>Perplexidade</h4><p>Mede a <b>dúvida</b> do modelo ao adivinhar a próxima palavra. Perplexidade 18 = em média, ele hesita como se tivesse 18 palavras igualmente prováveis. <b>Menor é melhor.</b></p>
+          <div class="ppl-escala"><span><b>1</b> sempre certo</span><span><b>18</b> professor</span><span><b>148</b> aluno</span><span><b>3.932</b> chute puro do aluno</span></div></div>
+        <div class="card" style="--c:var(--c1)"><h4>Quantizar × destilar</h4><p><b>Quantizar:</b> o mesmo modelo, guardado com menos bits por peso (INT8, INT4). <b>Destilar:</b> treinar outro modelo, menor, para imitar o primeiro.</p></div>
+      </div>
+    </section>
+
+    <!-- ===================== 01 ===================== -->
+    <section class="cap" id="como" style="--c:var(--c3)" data-revelar>
+      <div class="cap-head"><span class="cap-num">01</span><h2 class="display">O professor mostra mais do que o texto</h2></div>
+      <p class="texto">O texto mostra só a palavra que veio. O professor mostra <b>todas as palavras que poderiam vir, com a chance de cada uma</b>. O aluno aprende comparando a resposta dele com uma das duas. Escolha qual e aperte Treinar.</p>
+      <div class="palco">
+        <div class="palco-vis">
+          <div class="fluxo" aria-hidden="true">
+            <div class="no"><b>Texto</b>"…contamos os ___"</div>
+            <div class="seta">→</div>
+            <div class="pilha">
+              <div class="no p"><b>Professor · não muda</b>Qwen2.5-0.5B, 494 M</div>
+              <div class="no a"><b>Aluno · aprende</b>2,5 M parâmetros</div>
+            </div>
+            <div class="seta">→</div>
+            <div class="no k"><b>Distância</b>entre as duas respostas. Só o aluno é corrigido.</div>
+          </div>
+          <div class="linha-ctrl">
+            <span class="rotulo">O aluno aprende com</span>
+            <div class="seg" id="alvoSeg" role="group" aria-label="Alvo">
+              <button data-v="texto" aria-pressed="false">só o texto</button>
+              <button data-v="prof" aria-pressed="true">o professor</button>
+            </div>
+            <button class="btn peq primario" id="treinar">Treinar ▶</button>
+            <button class="btn peq" id="zerar">Recomeçar</button>
+          </div>
+          <div class="dist" id="dist"></div>
+          <div class="medidor">
+            <span>passos: <b id="passos">0</b></span>
+            <span>distância do aluno até o alvo: <b id="dist-kl">–</b></span>
+          </div>
+          <p class="nota">Próxima palavra depois de "Para medir a velocidade do modelo, contamos os", medida no Qwen2.5-0.5B. "Outras" junta as demais palavras: é como se o professor estivesse em dúvida entre ~93 palavras.</p>
+        </div>
+        <div class="palco-txt">
+          <h3 id="t1-tit">O aluno aprende a dúvida do professor</h3>
+          <p id="t1-txt">Aperte <b>Treinar</b>. O aluno sai do chute e chega perto do professor: aprende que "dados", "valores" e "minutos" também cabem aqui.</p>
+          <p>Cada posição do texto vira uma aula sobre dezenas de palavras, e não uma prova de uma palavra só. <b>Por isso o aluno aprende com menos texto.</b></p>
+          <div class="simples"><b>Em palavras simples:</b> o texto é o gabarito; o professor é a resposta comentada.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 02 ===================== -->
+    <section class="cap" id="resultado1" style="--c:var(--c3)" data-revelar>
+      <div class="cap-head"><span class="cap-num">02</span><h2 class="display">Com pouco texto, o professor salva o aluno</h2></div>
+      <p class="texto">Três cópias do mesmo aluno, treinadas de três jeitos com o mesmo texto. Depois, medi a <b>perplexidade</b> de cada uma num texto em português que nenhuma viu (menor é melhor; o professor tem 18). Os botões mudam quanto texto de treino cada aluno recebeu.</p>
+      <div class="palco">
+        <div class="palco-vis">
+          <div class="linha-ctrl">
+            <span class="rotulo">Texto de treino</span>
+            <div class="seg" id="fracSeg" role="group" aria-label="Quanto texto">
+              <button data-v="0" aria-pressed="false">10%</button>
+              <button data-v="1" aria-pressed="true">30%</button>
+              <button data-v="2" aria-pressed="false">100%</button>
+            </div>
+          </div>
+          <div class="barras-h" id="r1"></div>
+          <div class="eixo" id="r1-eixo"></div>
+          <div class="legenda">
+            <div style="--c:var(--texto)"><i></i><b>Só o texto</b><span>Treino normal: aprende só com a palavra que veio (o gabarito). Sem professor.</span></div>
+            <div style="--c:var(--prof)"><i></i><b>Só o professor</b><span>Não olha a palavra certa: só tenta copiar as chances que o professor deu para cada palavra.</span></div>
+            <div style="--c:var(--aluno)"><i></i><b>Texto + professor</b><span>Metade de cada. É o jeito mais usado na prática.</span></div>
+          </div>
+          <p class="nota">100% = 42 mil tokens de texto. Escala logarítmica: cada marca é 10× a anterior.</p>
+        </div>
+        <div class="palco-txt">
+          <h3 id="r1-tit"></h3>
+          <p id="r1-txt"></p>
+          <div class="simples"><b>Em palavras simples:</b> com pouco texto, sem professor, o aluno decora. Com professor, aprende mais com cada palavra.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 03 ===================== -->
+    <section class="cap" id="por-que" style="--c:var(--c1)" data-revelar>
+      <div class="cap-head"><span class="cap-num">03</span><h2 class="display">Por que não só quantizar um modelo maior?</h2></div>
+      <p class="texto">Meta: um modelo que ocupe <b>600 MB</b>, o tamanho de um modelo de 0,3B (300 milhões de pesos × 2 bytes). Dá para chegar lá de dois jeitos: <b>pegar um modelo maior e quantizar até caber</b>, ou <b>treinar um modelo de 0,3B</b>. O gráfico testa o primeiro jeito.</p>
+      <div class="palco">
+        <div class="palco-vis">
+          <p class="pergunta-graf">Se eu quantizar cada modelo até caber no orçamento, com quantos bits fica cada peso?</p>
+          <label class="campo"><span>Orçamento de memória <output id="mbOut">600 MB</output></span>
+            <input type="range" id="mb" min="200" max="4000" step="50" value="600"></label>
+          <div class="bits-wrap">
+            <div class="barras-h bits" id="bits"></div>
+          </div>
+          <div style="height:14px"></div>
+          <p class="nota">Bits por peso = orçamento ÷ número de pesos. O normal é 16 bits (FP16), o fim da barra. A semana 8 mostrou que, abaixo de ~4 bits, o modelo começa a errar muito: é a linha tracejada.</p>
+        </div>
+        <div class="palco-txt">
+          <h3>O raciocínio</h3>
+          <ol class="passos-txt">
+            <li><b>Quantizar um maior não dá:</b> <span id="bits-txt"></span></li>
+            <li><b>Então, treinar um 0,3B.</b> Só com texto funciona, mas pede trilhões de tokens: o SmolLM2-360M usou 4 trilhões.</li>
+            <li style="--c:var(--aluno)"><b>Com professor, precisa de muito menos texto</b>, porque cada palavra ensina dezenas (parte 01). O Minitron, da NVIDIA, usou até 40× menos tokens.</li>
+          </ol>
+          <div class="simples" style="--c:var(--c3)"><b>Em palavras simples:</b> destilar é o jeito de ter um modelo pequeno que já nasce bom. Depois, ainda dá para quantizar o aluno.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 04 ===================== -->
+    <section class="cap" id="perde" style="--c:var(--bad)" data-revelar>
+      <div class="cap-head"><span class="cap-num">04</span><h2 class="display">O que se perde: tudo o que o aluno não viu</h2></div>
+      <p class="texto">A comparação da pergunta: <b>professor quantizado</b> (o mesmo modelo, com menos bits) contra <b>aluno destilado</b> (outro modelo, menor). Cada barra mostra quantas vezes a perplexidade piorou em relação ao professor original: 1 = igual a ele.</p>
+      <div class="palco">
+        <div class="palco-vis">
+          <div class="linha-ctrl">
+            <span class="rotulo">Medir</span>
+            <div class="seg" id="domSeg" role="group" aria-label="Domínio">
+              <button data-v="dentro" aria-pressed="true">dentro: português (o aluno viu)</button>
+              <button data-v="fora" aria-pressed="false">fora: código e inglês (o aluno não viu)</button>
+            </div>
+          </div>
+          <div class="cmp">
+            <div class="cab"><span>Modelo</span><span>Quanto piorou (perplexidade)</span><span>Mesma palavra</span></div>
+          </div>
+          <div class="barras-h cmp" id="cmp"></div>
+          <p class="nota">"Mesma palavra" = em quantas posições a palavra mais provável é a mesma do professor original. Código é previsível, por isso o professor tem perplexidade menor fora (4,2) do que dentro (18,1). Escala logarítmica.</p>
+        </div>
+        <div class="palco-txt">
+          <h3 id="p-tit"></h3>
+          <p id="p-txt"></p>
+          <div class="simples" style="--c:var(--bad)"><b>Em palavras simples:</b> quantizar é tirar foto em resolução menor; destilar é desenhar a foto de memória. Fica parecido só no que foi olhado com atenção.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 05 ===================== -->
+    <section class="cap" id="resposta" data-revelar>
+      <div class="cap-head"><span class="cap-num">05</span><h2 class="display">A resposta</h2></div>
+      <div class="resposta">
+        <h3>Perde-se o que o professor não mostrou.</h3>
+        <p>A quantização guarda o mesmo modelo, um pouco borrado e por igual. A destilação cria outro modelo, que só sabe o que apareceu no texto de destilação.</p>
+      </div>
+      <div class="perdas">
+        <div class="card"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18c4-1 6-12 9-12s5 11 9 12"/></svg></span><h4>A cauda longa</h4><p>Fatos raros, outras línguas, assuntos fora do texto de destilação.</p></div>
+        <div class="card"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg></span><h4>Os erros do professor</h4><p>O aluno copia tudo: o Qwen dá 30% para "São (Paulo)" como capital do Brasil.</p></div>
+        <div class="card"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg></span><h4>Comportamentos</h4><p>Formato, ferramentas, recusa, contexto longo: só fica o que estava no texto.</p></div>
+        <div class="card"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><h4>A garantia</h4><p>É outro modelo: os benchmarks do professor não valem; é preciso medir tudo de novo.</p></div>
+      </div>
+      <div class="pratica">
+        <span class="etapa" style="--c:var(--c1)">professor grande</span><span class="ar">→</span>
+        <span class="etapa" style="--c:var(--c3)">destila</span><span class="ar">→</span>
+        <span class="etapa" style="--c:var(--c1)">quantiza o aluno</span>
+        <p>Mesmo assim, para um 0,3B com qualidade não há outro caminho. Na prática, as duas se somam.</p>
+      </div>
+      <div class="material">
+        <a class="card" href="destilacao.pdf"><small>Slides</small><b>destilacao.pdf</b></a>
+        <a class="card" href="destilacao.pptx"><small>Slides</small><b>destilacao.pptx</b></a>
+        <a class="card" href="destilacao.py"><small>Código</small><b>destilacao.py</b></a>
+        <a class="card" href="README.md"><small>Tabelas e como rodar</small><b>README.md</b></a>
+      </div>
+    </section>
+
+    <footer class="rodape">Compressão 2/2 · destilação · PDC SLMs · semana 12 · 11/12/2026</footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  var fmt = function (v, d) { return v.toLocaleString("pt-BR", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); };
+  function seg(id, fn) {
+    var g = document.getElementById(id);
+    g.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      g.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
+      fn(b.dataset.v);
+    });
+    return function () { return g.querySelector('[aria-pressed="true"]').dataset.v; };
+  }
+
+  /* ---------- 01 · aluno imitando ---------- */
+  var palavras = ["segundos", "dados", "valores", "pontos", "minutos", "números", "outras"];
+  var prof = [17.8, 7.7, 7.6, 4.2, 4.2, 3.8]; prof.push(100 - prof.reduce(function (a, b) { return a + b; }, 0));
+  prof = prof.map(function (x) { return x / 100; });
+  var texto = [1, 0, 0, 0, 0, 0, 0];
+  var z, passos, timer = null;
+  var alvoAtual = seg("alvoSeg", function () { zerar(); });
+  var distEl = document.getElementById("dist");
+  function softmax(v) { var m = Math.max.apply(null, v), e = v.map(function (x) { return Math.exp(x - m); }), s = e.reduce(function (a, b) { return a + b; }); return e.map(function (x) { return x / s; }); }
+  function kl(p, q) { var s = 0; for (var i = 0; i < p.length; i++) if (p[i] > 0) s += p[i] * Math.log(p[i] / Math.max(q[i], 1e-9)); return s; }
+  function desenha() {
+    var alvo = alvoAtual() === "prof" ? prof : texto, q = softmax(z);
+    var cor = alvoAtual() === "prof" ? "var(--prof)" : "var(--texto)";
+    distEl.style.setProperty("--alvo-c", cor);
+    var h = '<span></span><span class="cab alvo">' + (alvoAtual() === "prof" ? "Professor diz" : "O texto diz") + '</span><span class="cab al">Aluno diz</span>';
+    palavras.forEach(function (w, i) {
+      h += "<span>" + w + "</span>" +
+        '<div class="pista"><i style="width:' + (alvo[i] * 100) + "%;background:" + cor + '"></i><small>' + fmt(alvo[i] * 100, 1) + "%</small></div>" +
+        '<div class="pista"><i style="width:' + (q[i] * 100) + '%;background:var(--aluno)"></i><small>' + fmt(q[i] * 100, 1) + "%</small></div>";
+    });
+    distEl.innerHTML = h;
+    document.getElementById("passos").textContent = passos;
+    document.getElementById("dist-kl").textContent = fmt(kl(alvo, q), 2);
+    var tit = document.getElementById("t1-tit"), txt = document.getElementById("t1-txt");
+    if (alvoAtual() === "prof") {
+      tit.textContent = "O aluno aprende a dúvida do professor";
+      txt.innerHTML = passos ? "O aluno chegou perto do professor: aprendeu que <b>\"dados\", \"valores\" e \"minutos\"</b> também cabem aqui. Isso não está escrito em lugar nenhum do texto." : "Aperte <b>Treinar</b>. O aluno sai do chute e chega perto do professor.";
+    } else {
+      tit.textContent = "Só com o texto, uma palavra por posição";
+      txt.innerHTML = passos ? "O aluno aprendeu que <b>só \"segundos\" existe</b>. \"Minutos\" e \"dados\" vão a zero, mesmo sendo boas respostas. Para aprender que elas cabem, ele precisaria de muito mais texto." : "Aperte <b>Treinar</b> e compare com o professor.";
+    }
+  }
+  function passo() {
+    var alvo = alvoAtual() === "prof" ? prof : texto, q = softmax(z);
+    for (var i = 0; i < z.length; i++) z[i] += 1.6 * (alvo[i] - q[i]);
+    passos++; desenha();
+  }
+  function zerar() { if (timer) { clearInterval(timer); timer = null; } z = [0, 0.4, -0.3, 0.6, -0.5, 0.2, -0.2]; passos = 0; desenha(); }
+  document.getElementById("treinar").addEventListener("click", function () {
+    if (timer) return;
+    var n = 0;
+    timer = setInterval(function () { passo(); if (++n >= 40) { clearInterval(timer); timer = null; } }, Tema.reduzir ? 0 : 60);
+  });
+  document.getElementById("zerar").addEventListener("click", zerar);
+  zerar();
+
+  /* ---------- 02 · resultado 1 ---------- */
+  var r1 = [
+    { f: "10%", v: [172690980, 2268.2, 3309.7] },
+    { f: "30%", v: [10026.8, 436.1, 386.3] },
+    { f: "100%", v: [162.4, 197.0, 147.6] }
+  ];
+  var r1nomes = ["Só o texto", "Só o professor", "Texto + professor"], r1cor = ["var(--texto)", "var(--prof)", "var(--aluno)"];
+  var LMIN = 1, LMAX = 9; // log10 de 10 a 1e9
+  function px(v) { return Math.max(0, Math.min(1, (Math.log10(v) - LMIN) / (LMAX - LMIN))) * 100; }
+  var eixo = document.getElementById("r1-eixo");
+  [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9].forEach(function (v) {
+    eixo.innerHTML += '<span style="left:' + px(v) + '%">' + (v >= 1e9 ? "1 bi" : v >= 1e6 ? fmt(v / 1e6) + " mi" : fmt(v)) + "</span>";
+  });
+  var r1El = document.getElementById("r1");
+  r1El.innerHTML = r1nomes.map(function (n, i) {
+    return '<div class="lin"><span>' + n + '</span><div class="pista">' + (i === 0 ? '<span class="marco" data-r="professor 18" style="left:' + px(18.14) + '%"></span>' : '<span class="marco" style="left:' + px(18.14) + '%"></span>') + '<i style="width:0;background:' + r1cor[i] + '"></i><small></small></div></div>';
+  }).join("");
+  function mostraR1(k) {
+    var d = r1[k], melhor = Math.min.apply(null, d.v);
+    r1El.querySelectorAll(".lin").forEach(function (l, i) {
+      var w = px(d.v[i]);
+      l.querySelector("i").style.width = w + "%";
+      var s = l.querySelector("small"); s.style.left = "calc(" + w + "% + 8px)";
+      s.innerHTML = fmt(d.v[i]) + (d.v[i] === melhor ? '<span class="vencedor">melhor</span>' : "");
+    });
+    var tit = document.getElementById("r1-tit"), txt = document.getElementById("r1-txt");
+    if (k == 0) { tit.textContent = "Quase sem texto: só o texto não funciona"; txt.innerHTML = "Com 10% do texto, o aluno sem professor fica com perplexidade de <b>172 milhões</b>: decorou e não sabe mais nada. Com o professor, <b>2.268</b>."; }
+    if (k == 1) { tit.textContent = "Com 30% do texto: 23× melhor"; txt.innerHTML = "Só com o texto: <b>10.027</b>. Com o professor: <b>436</b>, 23× melhor com o mesmo texto. Cada posição ensinou dezenas de palavras em vez de uma."; }
+    if (k == 2) { tit.textContent = "Com todo o texto: a mistura vence"; txt.innerHTML = "Com texto suficiente, o texto sozinho já funciona (<b>162</b>), mas texto + professor ainda ganha (<b>148</b>). O ganho do professor é maior quando o texto é pouco."; }
+  }
+  seg("fracSeg", mostraR1); mostraR1(1);
+
+  /* ---------- 03 · bits por peso ---------- */
+  var modelos = [
+    { n: "Um 0,3B", p: 0.3e9, cor: "var(--aluno)" },
+    { n: "Qwen2.5-0.5B", p: 0.494e9 }, { n: "Qwen2.5-1.5B", p: 1.54e9 },
+    { n: "Qwen2.5-3B", p: 3.09e9 }, { n: "Qwen2.5-7B", p: 7.62e9 }
+  ];
+  var bitsEl = document.getElementById("bits");
+  bitsEl.innerHTML = modelos.map(function (m) { return '<div class="lin"><span>' + m.n + '</span><div class="pista"><i></i><small></small></div></div>'; }).join("");
+  var wrap = bitsEl.parentNode, piso = document.createElement("div");
+  function posPiso() {
+    var pista = bitsEl.querySelector(".pista"), r0 = wrap.getBoundingClientRect(), r = pista.getBoundingClientRect();
+    piso.className = "piso"; piso.style.left = (r.left - r0.left + r.width * 4 / 16) + "px";
+    piso.innerHTML = '<span class="piso-rot" style="bottom:-22px">piso ~4 bits</span>';
+  }
+  wrap.appendChild(piso); posPiso(); addEventListener("resize", posPiso);
+  function mostraBits() {
+    var mb = +document.getElementById("mb").value;
+    document.getElementById("mbOut").textContent = fmt(mb) + " MB";
+    var ok = [];
+    bitsEl.querySelectorAll(".lin").forEach(function (l, i) {
+      var m = modelos[i], b = mb * 8e6 / m.p, w = Math.min(b, 16) / 16 * 100;
+      var cor = m.cor || (b >= 4 ? "var(--ok)" : "var(--bad)");
+      l.querySelector("i").style.cssText = "width:" + w + "%;background:" + cor;
+      var s = l.querySelector("small"), dentro = w > 70;
+      s.style.left = dentro ? "auto" : "calc(" + w + "% + 8px)"; s.style.right = dentro ? "8px" : "auto";
+      s.style.color = dentro ? "#fff" : cor; s.style.background = dentro ? "transparent" : "";
+      s.textContent = b >= 16 ? "cabe em FP16 (" + fmt(b, 1) + " bits)" : fmt(b, 1) + " bits";
+      if (!m.cor && b >= 4) ok.push(m.n.replace("Qwen2.5-", ""));
+    });
+    var maior = ok.length ? ok[ok.length - 1] : null;
+    document.getElementById("bits-txt").innerHTML = maior ?
+      "com " + fmt(mb) + " MB, o maior modelo que fica acima de 4 bits é o <b>" + maior + "</b>. Os maiores que ele ficam abaixo da linha e quebram." :
+      "com " + fmt(mb) + " MB, nenhum fica acima do piso de 4 bits.";
+  }
+  document.getElementById("mb").addEventListener("input", mostraBits); mostraBits();
+
+  /* ---------- 04 · o que se perde ---------- */
+  var cmp = [
+    { n: "Professor FP16", mb: "o original · 988 MB", d: [1, 1], pp: [18.14, 4.24], c: [100, 100], cor: "var(--prof)" },
+    { n: "Professor INT8", mb: "quantizado · 630 MB", d: [1.000, 1.000], pp: [18.14, 4.24], c: [96.6, 97.8], cor: "var(--prof)" },
+    { n: "Professor INT4", mb: "quantizado · 474 MB", d: [21.35 / 18.14, 4.91 / 4.24], pp: [21.35, 4.91], c: [74.4, 81.3], cor: "var(--prof)" },
+    { n: "Aluno destilado", mb: "destilado · 5 MB", d: [147.6 / 18.14, 5328.9 / 4.24], pp: [147.6, 5328.9], c: [23.2, 1.8], cor: "var(--bad)" }
+  ];
+  var cmpEl = document.getElementById("cmp");
+  cmpEl.innerHTML = cmp.map(function (m) { return '<div class="lin"><span>' + m.n + '<br><small class="muted" style="font-weight:400;font-size:.76rem">' + m.mb + '</small></span><div class="pista"><i style="background:' + m.cor + '"></i><small></small></div><span class="conc"></span></div>'; }).join("");
+  function rotX(x) { if (x < 1.005) return "igual"; if (x < 2) return "+" + fmt((x - 1) * 100) + "%"; return fmt(x) + "× pior"; }
+  function mostraCmp(dom) {
+    var k = dom === "fora" ? 1 : 0;
+    cmpEl.querySelectorAll(".lin").forEach(function (l, i) {
+      var x = cmp[i].d[k], w = Math.max(0.6, Math.log10(x) / Math.log10(2000) * 100);
+      l.querySelector("i").style.width = w + "%";
+      var s = l.querySelector(".pista small"); s.style.left = "calc(" + w + "% + 8px)"; s.style.right = "auto"; s.style.color = cmp[i].cor;
+      s.textContent = (i === 0 ? "referência" : rotX(x)) + " · " + fmt(cmp[i].pp[k], 1);
+      l.querySelector(".conc").textContent = fmt(cmp[i].c[k], cmp[i].c[k] < 10 ? 1 : 0) + "%";
+    });
+    var tit = document.getElementById("p-tit"), txt = document.getElementById("p-txt");
+    if (k === 0) { tit.textContent = "No que o aluno viu: 8× pior"; txt.innerHTML = "No português, o aluno vai de 18 para <b>148</b> de perplexidade: 8× pior, sendo 195× menor. O INT4 vai de 18 para 21: <b>+18%</b>. Agora troque para <b>fora</b>."; }
+    else { tit.textContent = "No que o aluno não viu: desaba"; txt.innerHTML = "Em código e inglês, o aluno vai de 4 para <b>5.329</b>: 1.257× pior, e só escolhe a mesma palavra que o professor em <b>1,8%</b> das vezes. O INT4 piora <b>16%</b>, quase o mesmo que dentro: a quantização piora tudo por igual."; }
+  }
+  seg("domSeg", mostraCmp); mostraCmp("dentro");
+
+  /* ---------- índice e teclado ---------- */
+  var secs = Array.prototype.slice.call(document.querySelectorAll("main section.cap"));
+  var links = document.querySelectorAll("#indice a");
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle("ativo", a.getAttribute("href") === "#" + e.target.id); }); });
+  }, { rootMargin: "-40% 0px -55% 0px" });
+  secs.forEach(function (s) { io.observe(s); });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.matches("input, textarea") || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    var y = scrollY + 70, i = 0;
+    secs.forEach(function (s, k) { if (s.offsetTop <= y + 5) i = k; });
+    var alvo = secs[Math.max(0, Math.min(secs.length - 1, i + (e.key === "ArrowRight" ? 1 : -1)))];
+    alvo.scrollIntoView({ behavior: Tema.reduzir ? "auto" : "smooth" }); e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>
