@@ -90,32 +90,7 @@
 .bits-wrap { position: relative; }
 .bits-wrap .piso-rot { position: absolute; bottom: -22px; transform: translateX(-50%); font: 500 .7rem var(--font-mono); color: var(--bad); white-space: nowrap; }
 
-/* 04 · o que se perde */
-.cmp .lin { grid-template-columns: 170px minmax(0, 1fr) 84px; }
-.cmp .conc { font: 500 .78rem var(--font-mono); color: var(--muted); text-align: right; }
-.cmp .cab { display: grid; grid-template-columns: 170px minmax(0, 1fr) 84px; gap: 12px; font: 500 .68rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-.cmp .cab span:last-child { text-align: right; }
-
-.glossario { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 1000px; }
-.glossario .card { padding: 18px 20px; border-left: 4px solid var(--c); }
-.glossario h4 { margin: 0 0 6px; font: 600 1.15rem var(--font-display); color: var(--c); }
-.glossario p { margin: 0; color: var(--muted); font-size: .93rem; line-height: 1.5; }
-.glossario p b { color: var(--fg); }
-.ppl-escala { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
-.ppl-escala span { font: 500 .74rem var(--font-mono); padding: 4px 8px; border-radius: 6px; background: var(--sunken); color: var(--muted); }
-.ppl-escala span b { color: var(--fg); }
-.legenda { display: grid; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
-.legenda div { display: grid; grid-template-columns: 14px 150px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: .86rem; color: var(--muted); }
-.legenda i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); transform: translateY(1px); }
-.legenda b { color: var(--fg); font-weight: 600; }
-.passos-txt { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: p; }
-.passos-txt li { position: relative; padding-left: 34px; color: var(--muted); font-size: .94rem; line-height: 1.5; }
-.passos-txt li::before { counter-increment: p; content: counter(p); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 .78rem var(--font-mono); color: #fff; background: var(--c, var(--accent)); }
-.passos-txt li b { color: var(--fg); }
-.pergunta-graf { margin: 0; font-weight: 600; font-size: .98rem; }
-@media (max-width: 900px) { .glossario { grid-template-columns: 1fr; } .legenda div { grid-template-columns: 14px 1fr; } .legenda div span:last-child { grid-column: 2; } }
-
-/* 05 · resposta */
+/* 04 · resposta */
 .resposta { margin-top: 28px; padding: 26px 30px; border-radius: var(--r-lg); background: var(--fg); color: var(--bg); }
 .resposta h3 { margin: 0; font: 600 clamp(1.6rem, 3vw, 2.2rem)/1.15 var(--font-display); }
 .resposta p { margin: 10px 0 0; opacity: .8; font-size: 1.02rem; max-width: 70ch; }
@@ -145,7 +120,6 @@
   .fluxo { grid-template-columns: 1fr; } .fluxo .seta { transform: rotate(90deg); }
   .barras-h .lin, .bits .lin { grid-template-columns: 96px minmax(0, 1fr); font-size: .82rem; }
   .eixo { margin-left: 108px; }
-  .cmp .lin, .cmp .cab { grid-template-columns: 96px minmax(0, 1fr) 64px; }
   .perdas, .material { grid-template-columns: 1fr; }
 }
 </style>
@@ -169,8 +143,7 @@
     <a href="#como" style="--c:var(--c3)"><span>01</span>Professor e aluno</a>
     <a href="#resultado1" style="--c:var(--c3)"><span>02</span>Pouco texto</a>
     <a href="#por-que" style="--c:var(--c1)"><span>03</span>Por que não quantizar</a>
-    <a href="#perde" style="--c:var(--bad)"><span>04</span>O que se perde</a>
-    <a href="#resposta"><span>05</span>A resposta</a>
+    <a href="#resposta"><span>04</span>A resposta</a>
     <p>Use <kbd>→</kbd> e <kbd>←</kbd> para pular de parte em parte.</p>
   </nav>
 
@@ -290,35 +263,8 @@
     </section>
 
     <!-- ===================== 04 ===================== -->
-    <section class="cap" id="perde" style="--c:var(--bad)" data-revelar>
-      <div class="cap-head"><span class="cap-num">04</span><h2 class="display">O que se perde: tudo o que o aluno não viu</h2></div>
-      <p class="texto">A comparação da pergunta: <b>professor quantizado</b> (o mesmo modelo, com menos bits) contra <b>aluno destilado</b> (outro modelo, menor). Cada barra mostra quantas vezes a perplexidade piorou em relação ao professor original: 1 = igual a ele.</p>
-      <div class="palco">
-        <div class="palco-vis">
-          <div class="linha-ctrl">
-            <span class="rotulo">Medir</span>
-            <div class="seg" id="domSeg" role="group" aria-label="Domínio">
-              <button data-v="dentro" aria-pressed="true">dentro: português (o aluno viu)</button>
-              <button data-v="fora" aria-pressed="false">fora: código e inglês (o aluno não viu)</button>
-            </div>
-          </div>
-          <div class="cmp">
-            <div class="cab"><span>Modelo</span><span>Quanto piorou (perplexidade)</span><span>Mesma palavra</span></div>
-          </div>
-          <div class="barras-h cmp" id="cmp"></div>
-          <p class="nota">"Mesma palavra" = em quantas posições a palavra mais provável é a mesma do professor original. Código é previsível, por isso o professor tem perplexidade menor fora (4,2) do que dentro (18,1). Escala logarítmica.</p>
-        </div>
-        <div class="palco-txt">
-          <h3 id="p-tit"></h3>
-          <p id="p-txt"></p>
-          <div class="simples" style="--c:var(--bad)"><b>Em palavras simples:</b> quantizar é tirar foto em resolução menor; destilar é desenhar a foto de memória. Fica parecido só no que foi olhado com atenção.</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================== 05 ===================== -->
     <section class="cap" id="resposta" data-revelar>
-      <div class="cap-head"><span class="cap-num">05</span><h2 class="display">A resposta</h2></div>
+      <div class="cap-head"><span class="cap-num">04</span><h2 class="display">A resposta</h2></div>
       <div class="resposta">
         <h3>Perde-se o que o professor não mostrou.</h3>
         <p>A quantização guarda o mesmo modelo, um pouco borrado e por igual. A destilação cria outro modelo, que só sabe o que apareceu no texto de destilação.</p>
@@ -473,31 +419,6 @@
       "com " + fmt(mb) + " MB, nenhum fica acima do piso de 4 bits.";
   }
   document.getElementById("mb").addEventListener("input", mostraBits); mostraBits();
-
-  /* ---------- 04 · o que se perde ---------- */
-  var cmp = [
-    { n: "Professor FP16", mb: "o original · 988 MB", d: [1, 1], pp: [18.14, 4.24], c: [100, 100], cor: "var(--prof)" },
-    { n: "Professor INT8", mb: "quantizado · 630 MB", d: [1.000, 1.000], pp: [18.14, 4.24], c: [96.6, 97.8], cor: "var(--prof)" },
-    { n: "Professor INT4", mb: "quantizado · 474 MB", d: [21.35 / 18.14, 4.91 / 4.24], pp: [21.35, 4.91], c: [74.4, 81.3], cor: "var(--prof)" },
-    { n: "Aluno destilado", mb: "destilado · 5 MB", d: [147.6 / 18.14, 5328.9 / 4.24], pp: [147.6, 5328.9], c: [23.2, 1.8], cor: "var(--bad)" }
-  ];
-  var cmpEl = document.getElementById("cmp");
-  cmpEl.innerHTML = cmp.map(function (m) { return '<div class="lin"><span>' + m.n + '<br><small class="muted" style="font-weight:400;font-size:.76rem">' + m.mb + '</small></span><div class="pista"><i style="background:' + m.cor + '"></i><small></small></div><span class="conc"></span></div>'; }).join("");
-  function rotX(x) { if (x < 1.005) return "igual"; if (x < 2) return "+" + fmt((x - 1) * 100) + "%"; return fmt(x) + "× pior"; }
-  function mostraCmp(dom) {
-    var k = dom === "fora" ? 1 : 0;
-    cmpEl.querySelectorAll(".lin").forEach(function (l, i) {
-      var x = cmp[i].d[k], w = Math.max(0.6, Math.log10(x) / Math.log10(2000) * 100);
-      l.querySelector("i").style.width = w + "%";
-      var s = l.querySelector(".pista small"); s.style.left = "calc(" + w + "% + 8px)"; s.style.right = "auto"; s.style.color = cmp[i].cor;
-      s.textContent = (i === 0 ? "referência" : rotX(x)) + " · " + fmt(cmp[i].pp[k], 1);
-      l.querySelector(".conc").textContent = fmt(cmp[i].c[k], cmp[i].c[k] < 10 ? 1 : 0) + "%";
-    });
-    var tit = document.getElementById("p-tit"), txt = document.getElementById("p-txt");
-    if (k === 0) { tit.textContent = "No que o aluno viu: 8× pior"; txt.innerHTML = "No português, o aluno vai de 18 para <b>148</b> de perplexidade: 8× pior, sendo 195× menor. O INT4 vai de 18 para 21: <b>+18%</b>. Agora troque para <b>fora</b>."; }
-    else { tit.textContent = "No que o aluno não viu: desaba"; txt.innerHTML = "Em código e inglês, o aluno vai de 4 para <b>5.329</b>: 1.257× pior, e só escolhe a mesma palavra que o professor em <b>1,8%</b> das vezes. O INT4 piora <b>16%</b>, quase o mesmo que dentro: a quantização piora tudo por igual."; }
-  }
-  seg("domSeg", mostraCmp); mostraCmp("dentro");
 
   /* ---------- índice e teclado ---------- */
   var secs = Array.prototype.slice.call(document.querySelectorAll("main section.cap"));
