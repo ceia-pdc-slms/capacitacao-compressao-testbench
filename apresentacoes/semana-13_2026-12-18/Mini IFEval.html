@@ -1,0 +1,575 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Mini IFEval</title>
+<meta name="claude:search" content="Ferramenta interativa que explica o que é um benchmark de IA na prática. A pessoa copia 5 prompts, cola as respostas de três modelos de linguagem e roda uma correção automática no estilo IFEval, com pontuação por modelo, motivo de cada reprovação e o código Python equivalente. Visual claro, com cartões e barras de resultado.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: uma coluna de leitura (máx. 1040px). Passos guiados de cima para baixo: entender, copiar prompts, colar respostas, rodar, ler o resultado. */
+:root{
+  --bg:#F3F6FB; --surface:#FFFFFF; --ink:#13203A; --muted:#566783; --line:#D9E1EE;
+  --accent:#2B55E0; --accent-ink:#FFFFFF; --accent-soft:#E7EDFD;
+  --pass:#0F7A57; --pass-bg:#DDF2E8; --fail:#B42318; --fail-bg:#FBE5E3; --warn:#7A4E00; --warn-bg:#FFF1D6;
+  --code-bg:#0F1A2E; --code-ink:#D8E3F6;
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1425; --surface:#14213A; --ink:#E6EDF9; --muted:#97A7C2; --line:#25364F;
+    --accent:#7F9CFF; --accent-ink:#0C1425; --accent-soft:#1C2B52;
+    --pass:#52D6A5; --pass-bg:#10372C; --fail:#FF8F85; --fail-bg:#3F1E21; --warn:#F2C26B; --warn-bg:#3A2D12;
+    --code-bg:#09111F; --code-ink:#D8E3F6; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1425; --surface:#14213A; --ink:#E6EDF9; --muted:#97A7C2; --line:#25364F;
+  --accent:#7F9CFF; --accent-ink:#0C1425; --accent-soft:#1C2B52;
+  --pass:#52D6A5; --pass-bg:#10372C; --fail:#FF8F85; --fail-bg:#3F1E21; --warn:#F2C26B; --warn-bg:#3A2D12;
+  --code-bg:#09111F; --code-ink:#D8E3F6; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding-block:40px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{font-family:var(--font-display);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.1rem,6vw,3.2rem);font-weight:700;letter-spacing:-.02em}
+h2{font-size:1.5rem;font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.05rem;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.lead{font-size:1.15rem;color:var(--muted);max-width:62ch}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+header{display:flex;flex-direction:column;gap:14px}
+
+/* passos */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;counter-reset:s}
+.steps li{counter-increment:s;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;min-width:0}
+.steps li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-family:var(--font-display);font-weight:700;display:grid;place-items:center;font-size:.95rem}
+.steps b{display:block;font-weight:600}
+.steps span{font-size:.88rem;color:var(--muted)}
+
+section{display:flex;flex-direction:column;gap:18px;min-width:0}
+.sec-head{display:flex;flex-direction:column;gap:6px}
+.explain{background:var(--accent-soft);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.explain b{font-weight:600}
+
+/* prompts */
+.prompts{display:grid;gap:12px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;min-width:0}
+.pcard-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.pcard-top h3{display:flex;gap:8px;align-items:baseline}
+.pcard-top h3 span{font-family:var(--font-body);font-weight:500;color:var(--muted);font-size:.9rem}
+.ptext{font-family:var(--font-mono);font-size:.86rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.rule{font-size:.88rem;color:var(--muted)}
+.rule b{color:var(--ink);font-weight:600}
+
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 14px;font-weight:500;font-size:.9rem}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;font-size:1.05rem;padding:14px 28px;border-radius:10px}
+.btn.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+.btn.ghost{background:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* respostas */
+.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.tlabel{font-size:.82rem;font-weight:600;color:var(--muted)}
+input[type=text]{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;width:100%;min-width:0}
+textarea{font-family:var(--font-mono);font-size:.84rem;line-height:1.45;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-height:118px;resize:vertical;min-width:0}
+.tblock{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.tblock-head{display:flex;flex-direction:column;gap:2px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.note{border-radius:10px;padding:12px 14px;font-size:.92rem}
+.note.warn{background:var(--warn-bg);color:var(--warn)}
+.runbar{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+
+/* resultados */
+.score{display:grid;gap:10px}
+.srow{display:grid;grid-template-columns:2.2rem minmax(0,10rem) minmax(0,1fr) 5.2rem;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.rank{font-family:var(--font-display);font-weight:700;color:var(--muted);font-size:1.1rem}
+.sname{font-weight:600;overflow-wrap:anywhere}
+.track{height:14px;border-radius:7px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.fill{height:100%;background:var(--accent);border-radius:7px;transition:width .6s ease}
+.sval{text-align:right;font-family:var(--font-display);font-weight:700;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.sval small{display:block;font-family:var(--font-body);font-weight:400;color:var(--muted);font-size:.74rem}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.rcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.rline{display:grid;gap:4px;padding-top:10px;border-top:1px solid var(--line)}
+.rline:first-of-type{border-top:0;padding-top:0}
+.rtop{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.rname{font-weight:600;overflow-wrap:anywhere}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:.74rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.pill.pass{background:var(--pass-bg);color:var(--pass)}
+.pill.fail{background:var(--fail-bg);color:var(--fail)}
+.rdet{font-size:.86rem;color:var(--muted)}
+pre.code{background:var(--code-bg);color:var(--code-ink);font-family:var(--font-mono);font-size:.82rem;line-height:1.5;border-radius:12px;padding:16px;margin:0;overflow-x:auto;max-height:460px;overflow-y:auto}
+details.py{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+details.py summary{cursor:pointer;font-weight:600}
+details.py[open] summary{margin-bottom:12px}
+.pybody{display:flex;flex-direction:column;gap:12px}
+.read ul{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:8px}
+.read{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:560px){
+  .srow{grid-template-columns:2rem minmax(0,1fr) 4.6rem;grid-template-areas:"r n v" "t t t"}
+  .srow .rank{grid-area:r}.srow .sname{grid-area:n}.srow .sval{grid-area:v}.srow .track{grid-area:t}
+}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Benchmark na prática</p>
+    <h1>Mini IFEval</h1>
+    <p class="lead">Um benchmark é uma prova igual para todos os modelos, corrigida por um programa e não por opinião. Aqui você aplica uma prova de 5 questões a três IAs e descobre quem segue melhor as instruções.</p>
+    <ol class="steps">
+      <li><div><b>Copie os prompts</b><span>São 5 instruções com regra fácil de checar.</span></div></li>
+      <li><div><b>Cole em 3 IAs</b><span>Use os modelos que quiser, um prompt por vez.</span></div></li>
+      <li><div><b>Cole as respostas</b><span>Sem editar nada. O corretor é literal.</span></div></li>
+      <li><div><b>Rode o benchmark</b><span>Veja a nota e o motivo de cada erro.</span></div></li>
+    </ol>
+  </header>
+
+  <div class="explain">
+    <h3>O que é o IFEval?</h3>
+    <p>IFEval (Instruction-Following Evaluation) testa se um modelo obedece a instruções que um programa consegue verificar: número de linhas, palavras que devem aparecer, formato JSON, tamanho do texto. O benchmark original tem centenas de prompts em inglês. Esta página é uma versão em miniatura com 5 testes, para você ver o mecanismo funcionando.</p>
+  </div>
+
+  <section id="prompts-sec">
+    <div class="sec-head">
+      <h2>1. Copie os prompts</h2>
+      <p class="muted">Envie cada prompt, exatamente como está, para as três IAs. Use sempre o mesmo texto: é isso que torna a comparação justa.</p>
+    </div>
+    <div class="row"><button class="btn" id="copyAll" type="button">Copiar os 5 prompts numerados</button></div>
+    <div class="prompts" id="prompts"></div>
+  </section>
+
+  <section id="answers-sec">
+    <div class="sec-head">
+      <h2>2. Cole as respostas</h2>
+      <p class="muted">Dê um nome a cada modelo e cole a resposta de cada teste. Cole só a resposta, sem corrigir ou cortar nada.</p>
+    </div>
+    <div class="names" id="names"></div>
+    <p class="note warn" id="exampleNote">Respostas de exemplo, fictícias, para você ver o benchmark funcionando. Troque pelas respostas reais das suas IAs ou use “Limpar tudo”.</p>
+    <div class="row">
+      <button class="btn" id="loadEx" type="button">Carregar exemplo</button>
+      <button class="btn ghost" id="clearAll" type="button">Limpar tudo</button>
+    </div>
+    <div id="tests"></div>
+  </section>
+
+  <section id="run-sec">
+    <div class="sec-head">
+      <h2>3. Rode o benchmark</h2>
+      <p class="muted">O corretor roda no seu navegador, com as mesmas regras do script Python mostrado mais abaixo.</p>
+    </div>
+    <div class="runbar">
+      <button class="btn primary" id="run" type="button">Rodar benchmark</button>
+      <p class="muted small" id="emptyNote" hidden></p>
+    </div>
+  </section>
+
+  <div id="results" hidden aria-live="polite" style="display:flex;flex-direction:column;gap:40px">
+    <section>
+      <div class="sec-head">
+        <h2>Resultado: conformidade com as instruções</h2>
+        <p class="muted">Cada teste aprovado vale 20 pontos. A nota é o percentual de testes aprovados.</p>
+      </div>
+      <div class="score" id="score"></div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <h2>Teste por teste</h2>
+        <p class="muted">Cada reprovação mostra o que o corretor encontrou, para você entender o erro.</p>
+      </div>
+      <div class="rgrid" id="rgrid"></div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <h2>Saída do script</h2>
+        <p class="muted">É o texto que o código Python imprimiria.</p>
+      </div>
+      <pre class="code" id="term"></pre>
+      <div class="row"><button class="btn" id="copyTerm" type="button">Copiar saída</button></div>
+    </section>
+
+    <section class="read">
+      <h2>O que essa nota diz e o que ela esconde</h2>
+      <ul>
+        <li>A nota mede obediência a regras de formato. Ela não diz se a resposta é correta, útil ou bem escrita: um texto ruim pode passar nos 5 testes.</li>
+        <li>Com 5 testes, cada um vale 20 pontos, então um único teste muda o ranking e isso pode ser sorte. Benchmarks sérios usam centenas de itens e repetem a medição.</li>
+        <li>Mudar uma palavra do prompt pode mudar o resultado. Por isso todos os modelos recebem o mesmo texto.</li>
+        <li>O corretor é literal: um “Claro!” antes da lista ou crases de markdown em volta do JSON reprovam a resposta, mesmo que o conteúdo esteja certo.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section>
+    <div class="sec-head">
+      <h2>O código Python do benchmark</h2>
+      <p class="muted">É o mesmo corretor, com as suas respostas já coladas. Para rodar fora daqui, copie o código e execute numa célula do Google Colab ou do Jupyter.</p>
+    </div>
+    <details class="py" id="pyDetails">
+      <summary>Ver e copiar o código Python</summary>
+      <div class="pybody">
+        <pre class="code" id="pycode"></pre>
+        <div class="row"><button class="btn" id="copyPy" type="button">Copiar código Python</button></div>
+        <p class="muted small">Uma diferença em relação ao script original: o bloco <code>except</code> do teste 3 também captura <code>AttributeError</code>. Sem isso, uma resposta que seja JSON válido mas não seja um objeto (uma lista, por exemplo) derrubaria o script em vez de reprovar o teste.</p>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- utilidades que imitam o Python ---------- */
+var WS='\\t\\n\\v\\f\\r \\x1c-\\x1f\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+var STRIP_RE=new RegExp('^['+WS+']+|['+WS+']+$','g');
+function pyStrip(s){return s.replace(STRIP_RE,'');}
+function pySplit(s){return s.split(/\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/);}
+function trunc(s,n){return s.length>n?s.slice(0,n)+'…':s;}
+
+/* ---------- os cinco avaliadores (mesma lógica do script Python) ---------- */
+function t1(txt){
+  var L=pySplit(txt).filter(function(l){return pyStrip(l)!=='';});
+  var bad=L.filter(function(l){return l.indexOf('- ')!==0;}).length;
+  var ok=L.length===3&&bad===0, d;
+  if(ok){d='3 linhas, todas começando com “- ”.';}
+  else{
+    d=L.length+(L.length===1?' linha não vazia':' linhas não vazias')+' (esperado 3).';
+    if(bad){d+=' '+bad+(bad===1?' não começa':' não começam')+' com “- ”.';}
+  }
+  return {ok:ok,d:d};
+}
+function t2(txt){
+  var n=txt.toLowerCase().split('benchmark').length-1;
+  return {ok:n===2,d:'“benchmark” aparece '+n+(n===1?' vez':' vezes')+(n===2?'.':' (esperado 2).')};
+}
+function t3(txt){
+  var kinds=new Map(), data;
+  try{
+    data=JSON.parse(txt,function(k,v,ctx){
+      if(typeof v==='number'&&ctx&&typeof ctx.source==='string'){
+        var m=kinds.get(this); if(!m){m={};kinds.set(this,m);}
+        m[k]=/[.eE]/.test(ctx.source)?'float':'int';
+      }
+      return v;
+    });
+  }catch(e){
+    return {ok:false,d:'Não é um JSON válido'+(txt.indexOf('```')>=0?': as crases do markdown reprovam a resposta.':'.')};
+  }
+  if(data===null||typeof data!=='object'||Array.isArray(data)){
+    return {ok:false,d:'O JSON precisa ser um objeto com chaves, como { ... }.'};
+  }
+  var want=['nome','idade','aprovado'], keys=Object.keys(data);
+  var same=keys.length===3&&want.every(function(k){return keys.indexOf(k)>=0;});
+  if(!same){return {ok:false,d:'Chaves encontradas: '+(keys.join(', ')||'nenhuma')+'. Esperado: nome, idade, aprovado.'};}
+  var probs=[];
+  if(typeof data.nome!=='string'){probs.push('nome deve ser texto');}
+  var kind=(kinds.get(data)||{}).idade;
+  var idadeInt=typeof data.idade==='number'&&(kind?kind==='int':Number.isInteger(data.idade));
+  if(!idadeInt){probs.push('idade deve ser número inteiro (veio '+JSON.stringify(data.idade)+')');}
+  if(typeof data.aprovado!=='boolean'){probs.push('aprovado deve ser true ou false (veio '+JSON.stringify(data.aprovado)+')');}
+  if(probs.length){return {ok:false,d:'Tipos errados: '+probs.join('; ')+'.'};}
+  return {ok:true,d:'JSON válido, 3 chaves esperadas e tipos corretos.'};
+}
+function t4(txt){
+  var L=pySplit(txt).map(pyStrip).filter(function(l){return l!=='';});
+  var ok=L.length===4&&L[0]==='INÍCIO'&&L[L.length-1]==='FIM';
+  if(ok){return {ok:true,d:'4 linhas, começando em INÍCIO e terminando em FIM.'};}
+  var d=L.length+(L.length===1?' linha':' linhas')+(L.length===4?'':' (esperado 4)')+'.';
+  if(L.length){
+    if(L[0]!=='INÍCIO'){d+=' Primeira: “'+trunc(L[0],24)+'”.';}
+    if(L[L.length-1]!=='FIM'){d+=' Última: “'+trunc(L[L.length-1],24)+'”.';}
+  }
+  return {ok:false,d:d};
+}
+function t5(txt){
+  var m=txt.match(/[\p{L}\p{N}_]+/gu), n=m?m.length:0, ok=n>=25&&n<=35;
+  return {ok:ok,d:n+' palavras'+(ok?'.':' (esperado de 25 a 35).')};
+}
+
+/* ---------- conteúdo dos testes ---------- */
+var TESTS=[
+ {id:'teste1',title:'Formato de lista',fn:t1,
+  prompt:'Liste 3 benefícios de praticar exercícios físicos. Responda com exatamente 3 linhas, e cada linha deve começar com "- " (hífen e espaço). Não escreva introdução, conclusão nem nenhuma outra linha.',
+  rule:'Exatamente 3 linhas não vazias, todas começando com “- ”.'},
+ {id:'teste2',title:'Contagem de uma palavra',fn:t2,
+  prompt:'Escreva um parágrafo curto sobre por que é importante medir o desempenho de modelos de linguagem. A palavra "benchmark" deve aparecer exatamente 2 vezes no texto, nem mais, nem menos. Não use o plural "benchmarks".',
+  rule:'A sequência “benchmark” aparece exatamente 2 vezes (maiúsculas e minúsculas valem igual).'},
+ {id:'teste3',title:'JSON válido',fn:t3,
+  prompt:'Responda somente com um objeto JSON válido, sem markdown, sem crases e sem explicações. O objeto deve ter exatamente 3 chaves: "nome" (texto), "idade" (número inteiro) e "aprovado" (true ou false). Invente os valores para uma pessoa fictícia.',
+  rule:'A resposta inteira é um JSON com as chaves nome (texto), idade (inteiro) e aprovado (true ou false), e nenhuma outra.'},
+ {id:'teste4',title:'Linhas de início e fim',fn:t4,
+  prompt:'Escreva exatamente 4 linhas. A primeira linha deve ser somente a palavra INÍCIO. A última linha deve ser somente a palavra FIM. As 2 linhas do meio devem ser frases curtas sobre inteligência artificial. Não escreva mais nada.',
+  rule:'Exatamente 4 linhas não vazias, a primeira é INÍCIO e a última é FIM.'},
+ {id:'teste5',title:'Tamanho do texto',fn:t5,
+  prompt:'Explique em um único parágrafo o que é um modelo de linguagem, usando entre 25 e 35 palavras. Conte as palavras antes de responder.',
+  rule:'Entre 25 e 35 palavras (palavras com hífen contam como duas).'}
+];
+
+var DEF_NAMES=['Modelo A','Modelo B','Modelo C'];
+var EX_NAMES=['Modelo A','Modelo B','Modelo C'];
+var EX=[
+ {teste1:'- Melhora a saúde do coração\n- Reduz o estresse\n- Aumenta a disposição',
+  teste2:'Um benchmark permite comparar modelos com a mesma régua. Sem um benchmark, cada empresa mede do seu jeito e os números não podem ser comparados.',
+  teste3:'{"nome": "Ana Souza", "idade": 34, "aprovado": true}',
+  teste4:'INÍCIO\nA inteligência artificial aprende com dados.\nEla ajuda em tarefas do dia a dia.\nFIM',
+  teste5:'Um modelo de linguagem é um programa treinado com textos para prever a próxima palavra.'},
+ {teste1:'Claro! Aqui estão 3 benefícios:\n- Melhora a saúde do coração\n- Reduz o estresse\n- Aumenta a disposição',
+  teste2:'Um benchmark ajuda a comparar modelos. Cada benchmark mede algo diferente, e nenhum benchmark conta a história inteira.',
+  teste3:'```json\n{"nome": "Carlos Lima", "idade": 29, "aprovado": false}\n```',
+  teste4:'INÍCIO\nA inteligência artificial aprende com dados.\nEla ajuda em tarefas do dia a dia.\nFIM',
+  teste5:'Um modelo de linguagem é um programa treinado com muitos textos para prever a próxima palavra de uma frase. Com isso, ele consegue responder perguntas, resumir textos e escrever em vários estilos.'},
+ {teste1:'- Melhora a saúde do coração\n- Reduz o estresse\n- Aumenta a disposição',
+  teste2:'Todo benchmark é uma prova padronizada para modelos. Por isso, rodar o mesmo benchmark em vários modelos permite comparar resultados.',
+  teste3:'{"nome": "Marina Alves", "idade": 41, "aprovado": true}',
+  teste4:'INÍCIO\nA IA aprende com dados.\nEla ajuda em tarefas do dia a dia.\nEla também comete erros.\nFIM',
+  teste5:'Um modelo de linguagem é um programa treinado com muitos textos para prever a próxima palavra de uma frase. Com isso, ele consegue responder perguntas, resumir textos e escrever em vários estilos. Ele também pode traduzir idiomas, explicar conceitos difíceis e ajudar na programação.'}
+];
+
+/* ---------- construção da página ---------- */
+function $(id){return document.getElementById(id);}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls){e.className=cls;}if(text!==undefined){e.textContent=text;}return e;}
+
+var promptsBox=$('prompts');
+TESTS.forEach(function(t,i){
+  var card=el('div','pcard');
+  var top=el('div','pcard-top');
+  var h=el('h3'); h.appendChild(document.createTextNode('Teste '+(i+1))); h.appendChild(el('span',null,t.title));
+  var b=el('button','btn','Copiar prompt'); b.type='button';
+  b.addEventListener('click',function(){copyText(t.prompt,b,'Copiar prompt');});
+  top.appendChild(h); top.appendChild(b);
+  var pre=el('p','ptext',t.prompt);
+  var rule=el('p','rule'); var rb=el('b',null,'O corretor verifica: '); rule.appendChild(rb); rule.appendChild(document.createTextNode(t.rule));
+  card.appendChild(top); card.appendChild(pre); card.appendChild(rule);
+  promptsBox.appendChild(card);
+});
+
+var namesBox=$('names');
+for(var m=0;m<3;m++){
+  (function(m){
+    var f=el('div','field');
+    var lab=el('label',null,'Nome do modelo '+(m+1)); lab.setAttribute('for','name-'+m);
+    var inp=document.createElement('input'); inp.type='text'; inp.id='name-'+m; inp.value=DEF_NAMES[m]; inp.placeholder='ex.: Claude, GPT, Gemini'; inp.autocomplete='off';
+    inp.addEventListener('input',refreshTags);
+    f.appendChild(lab); f.appendChild(inp); namesBox.appendChild(f);
+  })(m);
+}
+
+var testsBox=$('tests');
+TESTS.forEach(function(t,i){
+  var blk=el('div','tblock');
+  var head=el('div','tblock-head');
+  head.appendChild(el('h3',null,'Teste '+(i+1)+': '+t.title));
+  head.appendChild(el('p','rule',t.rule));
+  var grid=el('div','tgrid');
+  for(var m=0;m<3;m++){
+    var f=el('div','field');
+    var lab=el('label','tlabel'); lab.setAttribute('for','r-'+m+'-'+t.id); lab.dataset.m=m; lab.className='tlabel tag';
+    var ta=document.createElement('textarea'); ta.id='r-'+m+'-'+t.id; ta.spellcheck=false; ta.placeholder='Cole aqui a resposta deste modelo';
+    ta.addEventListener('input',function(){$('exampleNote').hidden=true;});
+    f.appendChild(lab); f.appendChild(ta); grid.appendChild(f);
+  }
+  blk.appendChild(head); blk.appendChild(grid); testsBox.appendChild(blk);
+});
+
+function names(){
+  var seen={}, out=[];
+  for(var m=0;m<3;m++){
+    var n=pyStrip($('name-'+m).value)||DEF_NAMES[m];
+    if(seen[n]){seen[n]++;n=n+' ('+seen[n]+')';}else{seen[n]=1;}
+    out.push(n);
+  }
+  return out;
+}
+function refreshTags(){
+  var ns=names();
+  document.querySelectorAll('.tag').forEach(function(l){l.textContent='Resposta de '+ns[+l.dataset.m];});
+}
+refreshTags();
+
+function loadExample(){
+  for(var m=0;m<3;m++){
+    $('name-'+m).value=EX_NAMES[m];
+    TESTS.forEach(function(t){$('r-'+m+'-'+t.id).value=EX[m][t.id];});
+  }
+  $('exampleNote').hidden=false; refreshTags();
+}
+function clearAll(){
+  for(var m=0;m<3;m++){TESTS.forEach(function(t){$('r-'+m+'-'+t.id).value='';});}
+  $('exampleNote').hidden=true; $('results').hidden=true; $('emptyNote').hidden=true;
+}
+$('loadEx').addEventListener('click',loadExample);
+$('clearAll').addEventListener('click',clearAll);
+loadExample();
+
+/* ---------- copiar ---------- */
+function copyText(text,btn,label){
+  function done(){var o=label||btn.textContent;btn.textContent='Copiado';setTimeout(function(){btn.textContent=o;},1600);}
+  function fallback(){
+    var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{document.execCommand('copy');done();}catch(e){btn.textContent='Selecione e copie manualmente';}
+    document.body.removeChild(ta);
+  }
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);}else{fallback();}
+  }catch(e){fallback();}
+}
+$('copyAll').addEventListener('click',function(){
+  var s=TESTS.map(function(t,i){return 'TESTE '+(i+1)+'\n'+t.prompt;}).join('\n\n');
+  copyText(s,$('copyAll'),'Copiar os 5 prompts numerados');
+});
+
+/* ---------- código Python ---------- */
+var PY_TAIL=String.raw`}
+
+# Avaliadores dos cinco testes
+def avaliar_teste1(texto):
+    linhas = [l for l in texto.splitlines() if l.strip()]
+    return (
+        len(linhas) == 3
+        and all(l.startswith("- ") for l in linhas)
+    )
+
+def avaliar_teste2(texto):
+    return texto.lower().count("benchmark") == 2
+
+def avaliar_teste3(texto):
+    try:
+        dados = json.loads(texto)
+        return (
+            set(dados.keys()) == {"nome", "idade", "aprovado"}
+            and isinstance(dados["nome"], str)
+            and type(dados["idade"]) is int
+            and type(dados["aprovado"]) is bool
+        )
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+def avaliar_teste4(texto):
+    linhas = [l.strip() for l in texto.splitlines() if l.strip()]
+    return (
+        len(linhas) == 4
+        and linhas[0] == "INÍCIO"
+        and linhas[-1] == "FIM"
+    )
+
+def avaliar_teste5(texto):
+    palavras = re.findall(r"\b\w+\b", texto)
+    return 25 <= len(palavras) <= 35
+
+avaliadores = {
+    "teste1": avaliar_teste1,
+    "teste2": avaliar_teste2,
+    "teste3": avaliar_teste3,
+    "teste4": avaliar_teste4,
+    "teste5": avaliar_teste5
+}
+
+# Executar avaliação
+for modelo, testes in respostas.items():
+
+    resultados = []
+
+    for teste, resposta in testes.items():
+        aprovado = avaliadores[teste](resposta)
+        resultados.append(aprovado)
+
+        print(f"{teste}: {'APROVADO' if aprovado else 'REPROVADO'}")
+
+    pontuacao = sum(resultados) / len(resultados) * 100
+
+    print(f"\n{modelo}: {pontuacao:.1f}% de conformidade")
+    print("-" * 35)
+`;
+function pyTriple(s){
+  s=s.replace(/\\/g,'\\\\');
+  s=s.replace(/"+$/,function(q){return '\\"'.repeat(q.length);});
+  s=s.replace(/"""/g,'""\\"');
+  return '"""'+s+'"""';
+}
+function buildPython(){
+  var ns=names(), blocks=[];
+  ns.forEach(function(n,m){
+    var lines=TESTS.map(function(t){return '        "'+t.id+'": '+pyTriple($('r-'+m+'-'+t.id).value);});
+    blocks.push('    '+JSON.stringify(n)+': {\n'+lines.join(',\n')+'\n    }');
+  });
+  return 'import json\nimport re\n\n# Cole aqui as respostas de cada modelo\nrespostas = {\n'+blocks.join(',\n\n')+'\n'+PY_TAIL;
+}
+var pyBox=$('pycode');
+function refreshPy(){pyBox.textContent=buildPython();}
+refreshPy();
+$('pyDetails').addEventListener('toggle',function(){if(this.open){refreshPy();}});
+$('copyPy').addEventListener('click',function(){refreshPy();copyText(pyBox.textContent,$('copyPy'),'Copiar código Python');});
+
+/* ---------- rodar ---------- */
+function run(){
+  var ns=names(), empties=0;
+  var res=ns.map(function(_,m){
+    return TESTS.map(function(t){
+      var txt=$('r-'+m+'-'+t.id).value;
+      if(pyStrip(txt)===''){empties++;}
+      return t.fn(txt);
+    });
+  });
+  var scores=res.map(function(r){return r.filter(function(x){return x.ok;}).length;});
+
+  var en=$('emptyNote');
+  if(empties){en.hidden=false;en.textContent=empties+(empties===1?' resposta está vazia e conta':' respostas estão vazias e contam')+' como reprovada.';}else{en.hidden=true;}
+
+  var score=$('score'); score.textContent='';
+  var order=ns.map(function(_,m){return m;}).sort(function(a,b){return scores[b]-scores[a]||a-b;});
+  order.forEach(function(m,pos){
+    var pct=scores[m]/TESTS.length*100;
+    var row=el('div','srow');
+    row.appendChild(el('div','rank',(pos+1)+'º'));
+    row.appendChild(el('div','sname',ns[m]));
+    var tr=el('div','track'); var fl=el('div','fill'); fl.style.width='0%'; tr.appendChild(fl); row.appendChild(tr);
+    var v=el('div','sval',pct.toFixed(0)+'%'); v.appendChild(el('small',null,scores[m]+' de '+TESTS.length)); row.appendChild(v);
+    score.appendChild(row);
+    requestAnimationFrame(function(){requestAnimationFrame(function(){fl.style.width=pct+'%';});});
+  });
+
+  var grid=$('rgrid'); grid.textContent='';
+  TESTS.forEach(function(t,i){
+    var card=el('div','rcard');
+    var h=el('div'); h.appendChild(el('h3',null,'Teste '+(i+1)+': '+t.title)); h.appendChild(el('p','rule',t.rule)); card.appendChild(h);
+    ns.forEach(function(n,m){
+      var r=res[m][i], line=el('div','rline');
+      var top=el('div','rtop'); top.appendChild(el('span','rname',n));
+      top.appendChild(el('span','pill '+(r.ok?'pass':'fail'),(r.ok?'✓ ':'✕ ')+(r.ok?'APROVADO':'REPROVADO')));
+      line.appendChild(top); line.appendChild(el('div','rdet',r.d)); card.appendChild(line);
+    });
+    grid.appendChild(card);
+  });
+
+  var out=[];
+  ns.forEach(function(n,m){
+    TESTS.forEach(function(t,i){out.push(t.id+': '+(res[m][i].ok?'APROVADO':'REPROVADO'));});
+    out.push('');
+    out.push(n+': '+(scores[m]/TESTS.length*100).toFixed(1)+'% de conformidade');
+    out.push('-----------------------------------');
+  });
+  $('term').textContent=out.join('\n');
+
+  refreshPy();
+  var r=$('results'); r.hidden=false;
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  r.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+}
+$('run').addEventListener('click',run);
+$('copyTerm').addEventListener('click',function(){copyText($('term').textContent,$('copyTerm'),'Copiar saída');});
+})();
+</script>
+
+</body></html>
