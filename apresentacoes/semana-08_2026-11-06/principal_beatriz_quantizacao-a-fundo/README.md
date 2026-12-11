@@ -4,7 +4,7 @@ Apresentação principal da semana 8 (06/11/2026) · Beatriz
 
 | Material | O que é |
 |---|---|
-| [Slides (PDF)](quantizacao-a-fundo.pdf) | 26 slides. Antes de cada slide mais difícil há um slide de ilustração (a régua, o peso gigante, o empacotamento, o arredondamento que compensa, o cano da memória e o byte a desembalar). Quase todos têm embaixo uma faixa "Em palavras simples". O último é a resposta da pergunta da semana |
+| [Slides (PDF)](quantizacao-a-fundo.pdf) | 27 slides. Antes de cada slide mais difícil há um slide de ilustração (a régua, o peso gigante, o empacotamento, o arredondamento que compensa, o cano da memória e o byte a desembalar). Quase todos têm embaixo uma faixa "Em palavras simples". O penúltimo é a resposta da pergunta da semana; o último, para perguntas, resume o que fazer se fôssemos quantizar agora |
 | [`quantizacao_a_fundo.py`](quantizacao_a_fundo.py) | Mede o erro e a perplexidade de cada formato, os kernels, um passo de decode, o modelo de ponta a ponta e o que há dentro dos GGUF |
 | [Laboratório interativo](../../../laboratorios/quantizacao/quantizacao-a-fundo.html) | Os bits de cada formato, escala e outliers, o que quebra, o que acelera e a conta do tok/s com os números medidos |
 
