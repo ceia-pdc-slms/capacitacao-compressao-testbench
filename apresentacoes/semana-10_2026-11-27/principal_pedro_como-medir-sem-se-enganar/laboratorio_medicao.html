@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Laboratório de medição: TTFT, TPOT, percentis, ruído e watts</title>
+<style>
+:root{--bg:#f2f5f7;--grid:#e1e8ec;--ink:#14213d;--mute:#4f5e6c;--card:#fff;--line:#c6d1d9;--hi:#0f766e;--mid:#3b5ba5;--lo:#a86b0a;--bad:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1720;--grid:#18232e;--ink:#e6edf3;--mute:#9fb0be;--card:#16212c;--line:#2c3a48;--hi:#2dd4bf;--mid:#86a8f0;--lo:#e3ac40;--bad:#f97066}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1720;--grid:#18232e;--ink:#e6edf3;--mute:#9fb0be;--card:#16212c;--line:#2c3a48;--hi:#2dd4bf;--mid:#86a8f0;--lo:#e3ac40;--bad:#f97066}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:860px;margin:0 auto;padding:26px 16px 56px}
+h1,h2{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;line-height:1.15;margin:0}
+h1{font-size:clamp(1.9rem,6vw,2.9rem)}h2{font-size:1.35rem;margin-bottom:4px}
+p{margin:.5em 0;max-width:70ch}.lead{color:var(--mute);font-size:1.08rem}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0 0}
+[role=tab]{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px 6px 0 0;padding:9px 14px;cursor:pointer}
+[role=tab][aria-selected=true]{border-color:var(--ink);border-bottom-color:var(--card);box-shadow:0 2px 0 var(--card)}
+[role=tab]:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--ink);border-radius:0 6px 6px 6px;padding:20px;margin-top:-1px}
+.row{display:grid;grid-template-columns:minmax(150px,230px) 1fr 84px;gap:10px;align-items:center;margin:6px 0}
+.row output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--hi)}
+button.go{font:inherit;font-weight:600;color:var(--card);background:var(--ink);border:0;border-radius:6px;padding:9px 16px;cursor:pointer;margin:8px 0}
+.scroll{overflow-x:auto}svg{display:block;width:100%;height:auto;min-width:560px}svg text{font-family:inherit}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums;margin:8px 0}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:600}
+.out{border-left:3px solid var(--hi);padding:2px 0 2px 12px;margin:12px 0;font-weight:600}
+.out.bad{border-color:var(--bad)}
+.tip{color:var(--mute);font-size:.93rem}
+.theory{border:1px solid var(--line);border-radius:6px;padding:10px 16px;margin:14px 0;background:var(--bg)}
+.theory summary{font-weight:700;cursor:pointer}
+.theory summary:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+.theory p{margin:.5em 0}.theory ul{margin:6px 0;padding-left:1.2em}.theory li{margin:3px 0;max-width:70ch}
+.fx{font-weight:600;font-variant-numeric:tabular-nums}
+.recipe{margin-top:22px;padding:18px 20px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.recipe ol{margin:8px 0;padding-left:1.2em}.recipe a{color:var(--mid)}
+select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 6px}
+@media(max-width:560px){.row{grid-template-columns:1fr 70px}.row input{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<main>
+<h1>Laboratório de medição</h1>
+<p class="lead">Quatro bancadas para sentir, mexendo, por que um número de desempenho sozinho engana. Nada aqui é de uma máquina específica: os controles são seus.</p>
+<div role="tablist" aria-label="Bancadas">
+<button role="tab" id="b1" aria-selected="true" aria-controls="t1">1. Um run, vários tok/s</button>
+<button role="tab" id="b2" aria-selected="false" aria-controls="t2">2. A cauda</button>
+<button role="tab" id="b3" aria-selected="false" aria-controls="t3">3. A é melhor que B?</button>
+<button role="tab" id="b4" aria-selected="false" aria-controls="t4">4. Qual watt?</button>
+</div>
+
+<section class="panel" id="t1" role="tabpanel" aria-labelledby="b1">
+<h2>Um mesmo run, vários tok/s</h2>
+<p>Uma requisição tem fila, prefill (ler o prompt) e decode (gerar). Ajuste e veja como TTFT, TPOT e tok/s mudam conforme a definição.</p>
+<details class="theory" open><summary>A teoria por trás</summary>
+<p>Gerar texto tem duas fases com gargalos diferentes. No <b>prefill</b>, o modelo lê o prompt inteiro de uma vez, em paralelo, e o limite costuma ser a capacidade de cálculo. No <b>decode</b>, sai um token por vez e cada token exige reler os pesos do modelo, então o limite costuma ser a banda da memória. Por isso mexer em um parâmetro pode ajudar uma fase mais que a outra.</p>
+<ul>
+<li><b>TTFT</b> (time to first token): do envio da requisição até o primeiro token. Inclui fila, rede e prefill.</li>
+<li><b>TPOT</b> (time per output token): <span class="fx">(latência total − TTFT) ÷ (tokens − 1)</span>. Mede o ritmo do decode.</li>
+<li><b>ITL</b> (inter-token latency): o intervalo entre tokens consecutivos, um por token. A média do ITL fica perto do TPOT, mas o ITL guarda a distribuição, e é nela que aparecem os engasgos.</li>
+<li><b>tok/s</b> pode significar 1 ÷ TPOT (só o decode) ou tokens ÷ latência total (fim a fim). Também existe a vazão do sistema, somando todos os usuários, que não é a vazão que um usuário sente.</li>
+<li><b>Onde se mede</b> importa: no cliente entram rede e fila, no servidor não. Ferramentas diferentes calculam essas métricas de formas diferentes, então leia a definição antes de comparar números.</li>
+</ul></details>
+<div id="c1"></div>
+<div class="scroll"><div id="g1"></div></div><div id="o1"></div><div id="m1"></div>
+</section>
+
+<section class="panel" id="t2" role="tabpanel" aria-labelledby="b2" hidden>
+<h2>A média esconde a cauda</h2>
+<p>Latências reais costumam ter cauda longa. Aumente o peso da cauda e diminua o número de medições.</p>
+<details class="theory" open><summary>A teoria por trás</summary>
+<ul>
+<li><b>Percentil:</b> o p95 é o valor abaixo do qual ficam 95% das medições. O p50 é a mediana. Serviços costumam ser julgados pela cauda (p95, p99), porque ela é o que o usuário azarado sente.</li>
+<li><b>Por que existe cauda:</b> filas, cache frio, trocas de contexto, coleta de lixo, queda de clock. Esses eventos são raros e grandes, então a distribuição fica assimétrica (aqui, uma lognormal) e a média sobe acima da mediana.</li>
+<li><b>Quantas amostras?</b> O p99 depende dos ~1% maiores valores. Com 100 medições, ele é praticamente o maior valor visto. Para uma estimativa estável, são necessárias centenas ou milhares.</li>
+<li><b>Percentis não se promediam:</b> o p95 de dois grupos não é a média dos dois p95. Junte as amostras (ou use histogramas que se somam) e só então calcule.</li>
+<li><b>Coordinated omission:</b> se o gerador de carga espera a resposta lenta antes de enviar a próxima requisição, ele deixa de medir justamente o que teria ficado na fila, e subestima a cauda.</li>
+<li><b>Independência:</b> se a máquina alterna de patamar (turbo, escalonamento, térmica), medições vizinhas se parecem e não valem como amostras independentes. Aqui o simulador sorteia amostras independentes, o que é mais gentil que a realidade.</li>
+</ul></details>
+<div id="c2"></div><button class="go" id="r2">Medir de novo</button>
+<div class="scroll"><div id="g2"></div></div><div id="o2"></div><div id="m2"></div>
+</section>
+
+<section class="panel" id="t3" role="tabpanel" aria-labelledby="b3" hidden>
+<h2>A é melhor que B?</h2>
+<p>A e B são sorteados com ruído. Ponha a diferença real em 0% e meça várias vezes: às vezes um “ganha” por sorte. Compare o que a média diz com o que o intervalo de confiança permite afirmar.</p>
+<details class="theory" open><summary>A teoria por trás</summary>
+<ul>
+<li><b>Erro padrão:</b> a média de n medições tem incerteza de <span class="fx">desvio ÷ √n</span>. Para a diferença entre A e B: <span class="fx">√(sA²/nA + sB²/nB)</span>.</li>
+<li><b>Intervalo de confiança de 95%:</b> <span class="fx">diferença ± t × erro padrão</span>. O t vale uns 2 para n grande e cresce quando n é pequeno (cerca de 2,1 com 9 medições por lado).</li>
+<li><b>Como ler:</b> se o intervalo exclui zero, a diferença é distinguível do ruído. Se inclui zero, só não dá para afirmar, o que não significa que A e B sejam iguais. O intervalo também não diz se a diferença é grande ou importante.</li>
+<li><b>Diferença mínima distinguível:</b> cerca de <span class="fx">t × √2 × CV ÷ √n</span>, com CV o desvio relativo. Quadruplicar n corta esse piso pela metade.</li>
+<li><b>Poder e falso positivo:</b> poder é a chance de detectar uma diferença que existe. Com diferença real zero, o nível de 95% já prevê uns 5% de falsos positivos.</li>
+<li><b>Comparações múltiplas:</b> testando 20 configurações, espere uma “vencedora” por puro acaso.</li>
+<li><b>Boas práticas:</b> sortear a ordem das configurações, descartar o aquecimento, reportar o intervalo da diferença ou da razão (não só o melhor valor), e não concluir pela sobreposição de dois intervalos individuais, que é um critério conservador.</li>
+<li><b>Limite deste simulador:</b> ele supõe ruído normal e amostras independentes. Uma máquina real pode ter vários patamares e correlação entre medições, o que deixa os intervalos otimistas.</li>
+</ul></details>
+<div id="c3"></div><button class="go" id="r3">Medir de novo</button>
+<div class="scroll"><div id="g3"></div></div><div id="o3"></div><div id="m3"></div>
+</section>
+
+<section class="panel" id="t4" role="tabpanel" aria-labelledby="b4" hidden>
+<h2>Tok/s por watt: qual watt?</h2>
+<p>O mesmo run vale números muito diferentes conforme onde você mede a potência. Os valores iniciais são ilustrativos, troque pelos da sua máquina.</p>
+<details class="theory" open><summary>A teoria por trás</summary>
+<ul>
+<li><b>Potência e energia:</b> potência (W) é joules por segundo. A energia por token é <span class="fx">W ÷ (tok/s)</span>, em J/token. Tok/s por watt é o inverso: tokens por joule.</li>
+<li><b>Escopo:</b> o sensor pode cobrir só o processador, a placa ou a tomada inteira. Cada escopo dá um watt diferente para o mesmo run, então só compare números do mesmo escopo.</li>
+<li><b>Repouso (idle):</b> a máquina gasta energia mesmo parada. Descontar o repouso (energia líquida) isola o custo extra da inferência, mas esconde que em uso contínuo o repouso também é custo. Qual usar depende da pergunta: o trabalho adicional ou a máquina inteira.</li>
+<li><b>Mesma janela:</b> energia é a potência integrada no tempo, e a vazão precisa ser medida na mesma janela. Potência instantânea de um instante qualquer não serve.</li>
+<li><b>O medidor também pesa:</b> amostrar potência com frequência pode custar desempenho e energia. Registre como mediu.</li>
+</ul></details>
+<div id="c4"></div><div class="scroll"><div id="g4"></div></div><div id="o4"></div>
+<p class="tip">Tok/s por watt é o mesmo que tokens por joule, se potência e vazão forem medidas na mesma janela.</p>
+</section>
+
+<section class="recipe">
+<h2 style="font-size:1.15rem">Receita para não se enganar</h2>
+<ol>
+<li>Defina cada métrica e onde ela é medida (cliente ou servidor).</li>
+<li>Aqueça, descarte as primeiras rodadas e sorteie a ordem das configurações.</li>
+<li>Repita e reporte mediana, dispersão e intervalo de confiança, não só o melhor valor.</li>
+<li>Olhe a distribuição: percentil de cauda pede muitas amostras, e percentis não se promediam.</li>
+<li>Declare o escopo da energia e desconte o repouso.</li>
+<li>Registre a procedência: máquina, versão, modelo, energia, método.</li>
+</ol>
+<p class="tip">Leituras: <a href="https://www.youtube.com/watch?v=lJ8ydIuPFeU" target="_blank" rel="noopener">Gil Tene, How NOT to Measure Latency</a>; <a href="https://doi.org/10.1145/2807591.2807644" target="_blank" rel="noopener">Hoefler e Belli (SC15)</a>; <a href="https://dri.es/files/oopsla07-georges.pdf" target="_blank" rel="noopener">Georges et al.</a>; <a href="https://docs.nvidia.com/nim/benchmarking/llm/metrics.html" target="_blank" rel="noopener">NVIDIA NIM: métricas</a>.</p>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i),f=(v,d=1)=>v.toFixed(d).replace('.',',').replace('-','−');
+const sg=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d).replace('.',',');
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,vr=a=>{const m=mean(a);return a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1)};
+const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+const pc=(a,p)=>{a=[...a].sort((x,y)=>x-y);const k=(a.length-1)*p/100,l=Math.floor(k),h=Math.ceil(k);return a[l]+(a[h]-a[l])*(k-l)};
+const tc=df=>{const z=1.96;return z+(z**3+z)/(4*df)+(5*z**5+16*z**3+3*z)/(96*df*df)};
+const V=i=>+$(i).value;
+function ctl(box,defs,fn){
+  $(box).innerHTML=defs.map(([id,l,mn,mx,st,v,u])=>`<div class="row"><label for="${id}">${l}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output for="${id}" id="${id}o">${v} ${u}</output></div>`).join('');
+  defs.forEach(([id,,,,,,u])=>$(id).addEventListener('input',()=>{$(id+'o').textContent=$(id).value+' '+u;fn()}));
+}
+function bar(segs,W=740){
+  const tot=segs.reduce((s,x)=>s+x.v,0);let x=10,s=`<svg viewBox="0 0 ${W+20} 96" role="img" aria-label="Linha do tempo de uma requisição: fila, prefill e decode">`;
+  segs.forEach((q,i)=>{const w=Math.max(2,q.v/tot*W);s+=`<rect x="${x}" y="14" width="${w}" height="30" style="fill:${q.c}"/><text x="${x+w/2}" y="${64+(i%2)*18}" text-anchor="middle" font-size="12" style="fill:var(--ink)">${q.n}: ${f(q.v/1000,2)} s</text>`;x+=w});
+  return s+'</svg>';
+}
+/* 1 */
+ctl('c1',[['pt','Tokens do prompt',10,4000,10,500,''],['pr','Velocidade do prefill',50,3000,10,300,'tok/s'],['nt','Tokens gerados',10,500,1,128,''],['dr','Velocidade do decode',5,120,1,50,'tok/s'],['qm','Fila e rede',0,2000,10,50,'ms']],u1);
+function u1(){
+  const q=V('qm'),pre=V('pt')/V('pr')*1000,n=V('nt'),dec=(n-1)*1000/V('dr'),ttft=q+pre,e2e=ttft+dec,tp=1000/V('dr'),e=n/(e2e/1000);
+  $('g1').innerHTML=bar([{n:'fila',v:q,c:'var(--line)'},{n:'prefill',v:pre,c:'var(--mid)'},{n:'decode',v:dec,c:'var(--hi)'}]);
+  $('o1').innerHTML=`<table><thead><tr><th>métrica</th><th>valor</th><th>como se calcula</th></tr></thead><tbody><tr><td>TTFT</td><td>${f(ttft,0)} ms</td><td>fila + prefill</td></tr><tr><td>TPOT</td><td>${f(tp)} ms/token</td><td>decode ÷ (tokens − 1)</td></tr><tr><td>tok/s só do decode</td><td>${f(V('dr'))}</td><td>1 ÷ TPOT</td></tr><tr><td>tok/s fim a fim</td><td>${f(e)}</td><td>tokens ÷ latência total (${f(e2e/1000,2)} s)</td></tr></tbody></table>`;
+  $('m1').innerHTML=`<div class="out ${e/V('dr')<.8?'bad':''}">O mesmo run vale ${f(V('dr'))} ou ${f(e)} tok/s (${f(100*(1-e/V('dr')),0)}% menos) conforme você inclua ou não o TTFT. Antes de comparar números, compare definições.</div>`;
+}
+/* 2 */
+ctl('c2',[['s2','Peso da cauda',0.05,1,0.05,0.35,''],['n2','Número de medições',10,1000,10,50,'']],u2);$('r2').onclick=u2;
+function u2(){
+  const s=V('s2'),n=V('n2'),gen=()=>Array.from({length:n},()=>100*Math.exp(s*gauss())),x=gen(),m=mean(x),P=[50,95,99].map(p=>pc(x,p));
+  const e=Array.from({length:200},()=>pc(gen(),99)),lo=Math.min(...e),hi=Math.max(...e);
+  const mx=pc(x,99.5)*1.05,K=40,b=Array(K).fill(0);x.forEach(v=>{if(v<mx)b[Math.floor(v/mx*K)]++});const bm=Math.max(...b),W=760,H=230,X=v=>20+v/mx*(W-30);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histograma de latências com média, p50, p95 e p99">`;
+  b.forEach((c,i)=>g+=`<rect x="${X(i*mx/K)}" y="${H-30-c/bm*(H-70)}" width="${(W-30)/K-1}" height="${c/bm*(H-70)}" style="fill:var(--mid);opacity:.55"/>`);
+  [['média',m,'var(--ink)',0],['p50',P[0],'var(--hi)',1],['p95',P[1],'var(--lo)',2],['p99',P[2],'var(--bad)',3]].forEach(([l,v,c,i])=>{if(v<mx)g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${14+i*13}" y2="${H-30}" stroke-width="2" style="stroke:${c}"/><text x="${X(v)+4}" y="${24+i*13}" font-size="12" style="fill:${c}">${l} ${f(v,0)} ms</text>`});
+  $('g2').innerHTML=g+`<text x="20" y="${H-8}" font-size="12" style="fill:var(--mute)">latência (ms)</text></svg>`;
+  $('o2').innerHTML=`<table><thead><tr><th>média</th><th>p50</th><th>p95</th><th>p99</th></tr></thead><tbody><tr><td>${f(m,0)} ms</td><td>${f(P[0],0)} ms</td><td>${f(P[1],0)} ms</td><td>${f(P[2],0)} ms</td></tr></tbody></table>`;
+  $('m2').innerHTML=`<div class="out ${hi/lo>1.25?'bad':''}">Com ${n} medições, repetir o experimento 200 vezes dá p99 entre ${f(lo,0)} e ${f(hi,0)} ms (${f(hi/lo,2)}x de amplitude). ${n<200?'Com tão poucas amostras, o p99 é praticamente o maior valor visto.':'Com mais amostras, a estimativa da cauda se estabiliza.'}</div>`;
+}
+/* 3 */
+ctl('c3',[['d3','Diferença real de B sobre A',0,30,1,8,'%'],['v3','Ruído (desvio relativo)',1,25,1,8,'%'],['n3','Medições por configuração',3,50,1,9,'']],u3);$('r3').onclick=u3;
+function cmp(d,cv,n){
+  const sm=mu=>Array.from({length:n},()=>mu*(1+cv*gauss())),a=sm(100),b=sm(100*(1+d)),va=vr(a)/n,vb=vr(b)/n,se=Math.sqrt(va+vb),df=(va+vb)**2/(va**2/(n-1)+vb**2/(n-1)),t=tc(df),df_=mean(b)-mean(a),ma=mean(a);
+  return {a,b,lo:100*(df_-t*se)/ma,mid:100*df_/ma,hi:100*(df_+t*se)/ma};
+}
+function u3(){
+  const d=V('d3')/100,cv=V('v3')/100,n=V('n3'),r=cmp(d,cv,n);let hit=0,fp=0;
+  for(let i=0;i<400;i++){const q=cmp(d,cv,n);if(q.lo>0)hit++;if(q.hi<0)fp++;}
+  const W=760,H=150,mn=100*(1-3.5*cv)-1,mx=100*(1+d+3.5*cv)+1,X=v=>20+(v-mn)/(mx-mn)*(W-40);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Medições de A e B com suas médias">`;
+  [[r.a,'A','var(--mid)',50],[r.b,'B','var(--hi)',100]].forEach(([s,l,c,y])=>{g+=`<text x="2" y="${y+4}" font-size="13" style="fill:var(--ink)">${l}</text>`;s.forEach(v=>g+=`<circle cx="${X(v)}" cy="${y+(Math.random()-.5)*14}" r="4" style="fill:${c};opacity:.6"/>`);g+=`<line x1="${X(mean(s))}" x2="${X(mean(s))}" y1="${y-18}" y2="${y+18}" stroke-width="3" style="stroke:${c}"/>`});
+  $('g3').innerHTML=g+'</svg>';
+  const sure=r.lo>0||r.hi<0,min=tc(2*n-2)*Math.sqrt(2)*cv/Math.sqrt(n)*100;
+  $('o3').innerHTML=`<table><thead><tr><th>pela média</th><th>intervalo de confiança 95% da diferença</th><th>diferença mínima distinguível (aprox.)</th></tr></thead><tbody><tr><td>B ${sg(r.mid)}% vs A</td><td>[${sg(r.lo)}%; ${sg(r.hi)}%]</td><td>~${f(min)}%</td></tr></tbody></table>`;
+  $('m3').innerHTML=`<div class="out ${sure&&d===0?'bad':''}">${sure?'O intervalo não inclui zero: dá para afirmar diferença nesta medição.':'O intervalo inclui zero: não dá para afirmar diferença, mesmo que a média sugira uma.'}</div><div class="out">${d===0?`Não há diferença real, mas em 400 repetições a análise afirmaria uma em ${f(100*(hit+fp)/400,0)}% (o esperado é cerca de 5%).`:`Com a diferença real de ${V('d3')}%, em 400 repetições você a detectaria em ${f(100*hit/400,0)}% das vezes.`}</div>`;
+}
+/* 4 */
+ctl('c4',[['wc','Potência da CPU',2,45,1,15,'W'],['wb','Resto da placa',0,20,1,4,'W'],['wm','Resto da máquina (tela, disco)',0,30,1,9,'W'],['id','Parcela de repouso a descontar',0,80,5,40,'%'],['tk','Vazão (tok/s)',1,120,1,50,'']],u4);
+function u4(){
+  const t=V('tk'),fr=V('id')/100,rows=[['só a CPU',V('wc')],['CPU + placa',V('wc')+V('wb')],['máquina inteira',V('wc')+V('wb')+V('wm')]];
+  const vals=rows.map(([n,w])=>[n,w,t/w,t/(w*(1-fr)),w/t]);
+  $('g4').innerHTML=`<table><thead><tr><th>onde mede</th><th>potência</th><th>tok/s por W</th><th>descontando repouso</th><th>joules por token</th></tr></thead><tbody>${vals.map(v=>`<tr><td>${v[0]}</td><td>${f(v[1],0)} W</td><td>${f(v[2],2)}</td><td>${f(v[3],2)}</td><td>${f(v[4],2)}</td></tr>`).join('')}</tbody></table>`;
+  $('o4').innerHTML=`<div class="out ${vals[0][2]/vals[2][2]>1.5?'bad':''}">O mesmo run vale de ${f(vals[2][2],2)} a ${f(vals[0][2],2)} tok/s por W (${f(vals[0][2]/vals[2][2],1)}x de diferença) só pelo escopo da medição. Declare o escopo ao reportar.</div>`;
+}
+/* tabs */
+const T=['1','2','3','4'];
+T.forEach(i=>$('b'+i).onclick=()=>T.forEach(j=>{$('b'+j).setAttribute('aria-selected',j===i);$('t'+j).hidden=j!==i}));
+u1();u2();u3();u4();
+</script>
+</body>
+</html>
